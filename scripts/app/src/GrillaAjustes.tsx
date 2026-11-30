@@ -11,7 +11,7 @@ import { TarjetaSaludPantalla } from "./TarjetaSaludPantalla";
  * y un nombre corto. Menos filas y más compacto:
  *
  *   Salud · Reloj · Familia
- *   Claves y seguridad (candado) · Fotos de intrusos (cámara) · Modo perdido
+ *   Claves y seguridad (candado) · Evidencias (cámara) · Modo perdido
  *   Preferencias y apariencia · Diagnóstico · Actualizar (solo Android)
  *
  * Al tocar un cuadradito se abre su contenido completo, como antes: Salud abre su pantalla, Reloj despliega su información debajo de la primera fila y los
@@ -124,7 +124,7 @@ export function GrillaAjustes({ paleta, android, onElegir }: Props) {
   ];
   const filaDos: Celda[] = [
     { clave: "claves", titulo: "Claves y seguridad", etiqueta: "Claves y seguridad. PIN de administrador, evidencia y detección de intentos", icono: <IconoCandado color={c.texto} />, onPress: () => onElegir("claves") },
-    { clave: "fotos", titulo: "Fotos de intrusos", etiqueta: "Fotos de intrusos. Los intentos de entrada de este teléfono", icono: <IconoImagen clave="fotos" />, onPress: () => onElegir("fotos") },
+    { clave: "fotos", titulo: "Evidencias", etiqueta: "Evidencias. Los intentos de entrada de este teléfono, con fotos, audio y ubicación", icono: <IconoImagen clave="fotos" />, onPress: () => onElegir("fotos") },
     { clave: "perdido", titulo: "Modo perdido", etiqueta: "Modo perdido y cercanía", icono: <IconoImagen clave="perdido" />, onPress: () => onElegir("perdido") },
   ];
   const filaTres: Celda[] = [
