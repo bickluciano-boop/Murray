@@ -128,7 +128,7 @@ export function GrillaAjustes({ paleta, android, onElegir }: Props) {
     { clave: "perdido", titulo: "Modo perdido", etiqueta: "Modo perdido y cercanía", icono: <IconoImagen clave="perdido" />, onPress: () => onElegir("perdido") },
   ];
   const filaTres: Celda[] = [
-    { clave: "preferencias", titulo: "Preferencias y apariencia", etiqueta: "Preferencias y apariencia. Modo noche, fondo, modo preventivo y envíos pendientes", icono: <IconoImagen clave="preferencias" />, onPress: () => onElegir("preferencias") },
+    { clave: "preferencias", titulo: "Preferencias", etiqueta: "Preferencias y apariencia. Modo noche, fondo, modo preventivo y envíos pendientes", icono: <IconoImagen clave="preferencias" />, onPress: () => onElegir("preferencias") },
     { clave: "diagnostico", titulo: "Diagnóstico", etiqueta: "Diagnóstico Ojo Guard. Chequeo del teléfono, envíos pendientes y conexión", icono: <IconoImagen clave="diagnostico" />, onPress: () => onElegir("diagnostico") },
     ...(android
       ? [{ clave: "actualizacion", titulo: "Actualizar", etiqueta: "Actualizar Ojo Guard. Versión instalada y buscar una nueva", icono: <IconoImagen clave="actualizacion" />, onPress: () => onElegir("actualizacion") }]
@@ -160,7 +160,8 @@ export function GrillaAjustes({ paleta, android, onElegir }: Props) {
           {x.icono}
           {/* Altura fija para dos renglones: así los íconos quedan a la misma altura en los tres cuadraditos de cada fila. */}
           <View style={{ height: 34, justifyContent: "center" }}>
-            <Text adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={2} style={{ color: c.texto, fontSize: 13, fontWeight: "800", lineHeight: 16, textAlign: "center" }}>
+            {/* Mismo tamaño en todos los cuadraditos (el de "Diagnóstico", 30/11/2026): sin achicar el texto; si no entra en una línea, pasa a dos. */}
+            <Text numberOfLines={2} style={{ color: c.texto, fontSize: 13, fontWeight: "800", lineHeight: 16, textAlign: "center" }}>
               {x.titulo}
             </Text>
           </View>
