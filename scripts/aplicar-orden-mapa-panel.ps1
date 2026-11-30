@@ -25,7 +25,7 @@ Ok "Carpeta correcta"
 if (-not (Test-Path (Join-Path $raiz "src\panel-mapa.txt"))) { Mal "No encuentro src\panel-mapa.txt en esta carpeta."; return }
 if ((Contar (Leer (Join-Path $raiz "src\panel-mapa.txt")).texto 'la toma al conectarse') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
 $cambios = @(
-    @('src\panel-mapa.txt', 'mapa: aviso de orden guardada sin prometer que se ejecuta sola', '`Orden guardada · se ejecuta cuando ${aparato} se conecte.`', '`Orden guardada · ${aparato} la toma al conectarse. Si tarda, que alguien desbloquee la pantalla.`')
+    ,@('src\panel-mapa.txt', 'mapa: aviso de orden guardada sin prometer que se ejecuta sola', '`Orden guardada · se ejecuta cuando ${aparato} se conecte.`', '`Orden guardada · ${aparato} la toma al conectarse. Si tarda, que alguien desbloquee la pantalla.`')
 )
 $descargas = @()
 

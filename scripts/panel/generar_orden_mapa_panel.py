@@ -12,7 +12,8 @@ A_A = '`Orden guardada \u00b7 se ejecuta cuando ${aparato} se conecte.`'
 A_B = '`Orden guardada \u00b7 ${aparato} la toma al conectarse. Si tarda, que alguien desbloquee la pantalla.`'
 filas = [(F, 'mapa: aviso de orden guardada sin prometer que se ejecuta sola', A_A, A_B)]
 def cambios_ps(fs):
-    return "$cambios = @(\n" + ',\n'.join("    @(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in fs) + "\n)\n"
+    # con UN solo cambio hace falta la coma delante: @(@(a,b,c,d)) se aplana y $c[0] seria la primera letra de la ruta (error del 30/11/2026)
+    return "$cambios = @(\n" + ',\n'.join(("    ," if len(fs) == 1 else "    ") + "@(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in fs) + "\n)\n"
 i0 = tpl.index('$ErrorActionPreference'); j0 = tpl.index('if (-not (Test-Path (Join-Path $raiz "wrangler.toml")))')
 cola = tpl[tpl.index('$descargas = @()'):].replace('.bak-audioandroid', '.bak-ordenmapa')
 cola = re.sub(r'foreach \(\$k in \$archivos\.Keys\) \{ Chk \(\$k \+ ": huella final"\).*\n', '', cola)
