@@ -1,6 +1,6 @@
 ﻿# aplicar-pantallas-diagnostico-app.ps1 - App (PROXIMA build): reorganizacion de pantallas. Grupo nuevo "Diagnostico Ojo Guard": el Dr. Ojo Guard (con el acceso a Actualizar adentro), Envios pendientes y la conexion con Ojo Guard MS.
 # Luciano (30/11/2026). La tarjeta del Dr. Ojo Guard pasa a decir Diagnostico Ojo Guard; la tarjeta "Actualizar Ojo Guard" (Android) SE QUEDA en la lista para no perder el acceso sin internet. Cualquier acceso viejo (buscador, Vincular) llega al grupo nuevo.
-# NO cambia ninguna funcion ni toca el mapa ni el Inicio. Toca App.tsx, src\GruposConfiguracion.tsx y src\indiceBusqueda.ts (respaldo .bak-pantallas4). Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
+# NO cambia ninguna funcion ni toca el mapa ni el Inicio. Toca App.tsx, src\GruposConfiguracion.tsx y src\indiceBusqueda.ts (respaldo .bak-pantallas5). Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
 $ErrorActionPreference = "Continue"
 function Ok($t)  { Write-Host ("OK    " + $t) -ForegroundColor Green }
 function Mal($t) { Write-Host ("MAL   " + $t) -ForegroundColor Red }
@@ -34,7 +34,9 @@ $cambios = @(
     @('App.tsx', 'diagnostico: Envios pendientes pasa al grupo nuevo', 'grupo="preferencias"
             title="Envíos pendientes"', 'grupo="diagnostico"
             title="Envíos pendientes"'),
-    @('App.tsx', 'diagnostico: la conexion con Ojo Guard MS pasa al grupo nuevo', 'grupo="conexion"', 'grupo="diagnostico"'),
+    @('App.tsx', 'diagnostico: la conexion con Ojo Guard MS pasa al grupo nuevo', 'grupo="conexion"
+            title="Ojo Guard MS', 'grupo="diagnostico"
+            title="Ojo Guard MS'),
     @('src\GruposConfiguracion.tsx', 'diagnostico: grupo nuevo en el tipo', '"familia" | "actualizacion" | "identidad";', '"familia" | "actualizacion" | "identidad" | "diagnostico";'),
     @('src\GruposConfiguracion.tsx', 'diagnostico: titulo y resumen del grupo nuevo', '  conexion: { titulo: "Ojo Guard MS", resumen: "Cómo se conecta este teléfono con el panel de Ojo Guard MS." },', '  conexion: { titulo: "Ojo Guard MS", resumen: "Cómo se conecta este teléfono con el panel de Ojo Guard MS." },
   diagnostico: { titulo: "Diagnóstico Ojo Guard", resumen: "Revisa que todo esté listo en este teléfono, lo que falta enviar y la conexión con Ojo Guard MS." },'),
@@ -79,14 +81,14 @@ foreach ($d in $descargas) {
 $tocados = @($archivos.Keys) + @($descargas | ForEach-Object { $_[1] })
 foreach ($t in $tocados) {
     $ruta = Join-Path $raiz $t
-    if (Test-Path ($ruta + ".bak-pantallas4")) { Mal ("Ya existe " + $t + ".bak-pantallas4. No toco nada."); foreach ($x in $descargas) { $y = (Join-Path $raiz $x[1]) + ".descarga"; if (Test-Path $y) { Remove-Item -LiteralPath $y -Force } }; return }
+    if (Test-Path ($ruta + ".bak-pantallas5")) { Mal ("Ya existe " + $t + ".bak-pantallas5. No toco nada."); foreach ($x in $descargas) { $y = (Join-Path $raiz $x[1]) + ".descarga"; if (Test-Path $y) { Remove-Item -LiteralPath $y -Force } }; return }
 }
 $respaldados = @()
 foreach ($t in $tocados) {
     $ruta = Join-Path $raiz $t
-    if (Test-Path $ruta) { Copy-Item -LiteralPath $ruta -Destination ($ruta + ".bak-pantallas4"); $respaldados += $t }
+    if (Test-Path $ruta) { Copy-Item -LiteralPath $ruta -Destination ($ruta + ".bak-pantallas5"); $respaldados += $t }
 }
-Ok ("Respaldos creados (.bak-pantallas4): " + ($respaldados -join ", "))
+Ok ("Respaldos creados (.bak-pantallas5): " + ($respaldados -join ", "))
 
 # --- Aplicar ---
 $esperado = @{}
@@ -119,7 +121,7 @@ if (-not $todoBien) {
     Mal "Algo no salio bien. Restauro todo desde los respaldos."
     foreach ($t in $tocados) {
         $ruta = Join-Path $raiz $t
-        if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-pantallas4") -Destination $ruta -Force }
+        if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-pantallas5") -Destination $ruta -Force }
         elseif (Test-Path $ruta) { Remove-Item -LiteralPath $ruta -Force }
     }
     Mal "Restaurado. Mandame esta pantalla."
@@ -130,7 +132,7 @@ Ok "Archivos listos. Reviso que la app compile (puede tardar un minuto)..."
 & npx.cmd tsc --noEmit
 if ($LASTEXITCODE -ne 0) {
     Mal "La revision de tipos encontro errores (arriba). Dejo todo como estaba."
-    foreach ($t in $tocados) { $ruta = Join-Path $raiz $t; if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-pantallas4") -Destination $ruta -Force } }
+    foreach ($t in $tocados) { $ruta = Join-Path $raiz $t; if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-pantallas5") -Destination $ruta -Force } }
     Mal "Restaurado. Mandame esta pantalla."
     return
 }
