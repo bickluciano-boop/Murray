@@ -2347,3 +2347,5 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## 30/11/2026 - Ajustes: la pantalla de cuadraditos sin "Guardar cambios / Volver sin guardar" (aplicar-hub-sin-guardar-app.ps1)
 - Luciano eligio el punto 1 (30/11). Un cambio de texto en App.tsx: `grupoActual === "configuracion"` se suma a la condicion que esconde el pie (identidad, actualizacion, fotos). Los grupos (Claves, Preferencias, etc.) siguen con sus botones. Respaldo `.bak-hub`. Ancla: el texto que dejo `aplicar-evidencias-lista-app.ps1`.
+- APLICADO el 30/11/2026 (099a111, `.bak-hub`): ancla 1 vez, App.tsx largo 277240 = esperado, tipos OK ("la app compila bien"). Sale en la PROXIMA build.
+- Estado al cierre del 30/11 (todo aplicado en la carpeta de la app, SIN build todavia; la ultima build instalada es la Android 218): grilla de Ajustes + franja angosta, identidad en Perfil, nombres Evidencias, lista de Evidencias por semanas con audio, hub sin "Guardar cambios". Siguiente: UNA build (Android y luego iPhone; creditos EAS 91 %), probar en el telefono (grilla con iconos reales, lista con fotos reales, audio, Perfil) y subir el APK con subir-apk-panel.ps1.
