@@ -2252,3 +2252,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 ## 30/11/2026 - Luciano paso a Workers PAID ($5/mes)
 - Confirmado por captura de la pantalla de compra ("Compra completada", suscripcion activa). Incluye 10 M consultas/mes y CPU hasta 30 s por consulta (extra: +$0,30 por millon de consultas, +$0,02 por millon de ms de CPU).
 - Queda desbloqueado `aplicar-perfil-sombra-panel.ps1` (requiere `cuidado-lugares` ya aplicado; si no coincide el instalador no toca nada). Sigue en modo sombra: no cambia ningun aviso. Pendiente: que Luciano lo apruebe y poner un tope en Facturacion > "Limites de gasto" (opcional).
+
+## 30/11/2026 - CORRECCION: perfil-sombra YA ESTABA aplicado y funcionando
+- Al correr `aplicar-perfil-sombra-panel.ps1` (52080fe) dijo "Esto ya estaba aplicado" (existe `perfilCron`). La nota del 30/11 de mas arriba ("queda SIN aplicar") era incorrecta: yo no habia verificado el panel real.
+- Consulta de solo lectura (cantidades/horas): perfil_persona = 7 perfiles, ultimo calculo 2026-11-29T22:07Z; perfil_sombra = 13 avisos anotados, ultimo 2026-11-29T16:15Z. Es decir que corrio varios dias incluso en plan Free (no se sabe si alguna ejecucion se corto). Desde el 30/11 el plan es Paid: sin limite de 10 ms.
+- Siguiente: comparar real vs sombra (`SELECT real, sombra, motivo, COUNT(*) FROM perfil_sombra GROUP BY 1,2,3`; no trae coordenadas) cuando haya mas datos (13 hoy; la nota original pedia ~2 semanas).
