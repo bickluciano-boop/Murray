@@ -48,21 +48,77 @@ const PUNTOS: { titulo: string; texto: string }[] = [
   },
 ];
 
-export function RelojCaidasAviso({ paleta }: { paleta: Paleta }) {
-  const [abierta, setAbierta] = useState(false);
+/**
+ * Lo que se despliega al tocar el reloj: el boton "Ver presentacion" (video sin sonido) y los cuatro puntos. Es el mismo contenido de siempre; ahora vive
+ * aparte para poder mostrarlo tanto debajo de la tarjeta (RelojCaidasAviso) como debajo del cuadradito "Reloj" de la grilla de Ajustes (GrillaAjustes).
+ */
+export function RelojCaidasDetalle({ paleta }: { paleta: Paleta }) {
   const [verVideo, setVerVideo] = useState(false);
   const [falloVideo, setFalloVideo] = useState(false);
+  const c = {
+    superficie: paleta.superficieHonda ?? paleta.superficie ?? "#FFFFFF",
+    borde: paleta.borde ?? "#DFE4F0",
+    texto: paleta.texto ?? "#14213D",
+    suave: paleta.textoSuave ?? "#4A5578",
+  };
+  return (
+    <View style={{ borderColor: c.borde, borderTopWidth: 1, gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+      {/* Ver presentación arriba (20/11/2026): el botón va ANTES de los textos para que se encuentre sin bajar. */}
+      {verVideo ? (
+        <View style={{ gap: 8 }}>
+          <View style={{ aspectRatio: 16 / 9, backgroundColor: "#000000", borderRadius: 10, overflow: "hidden", width: "100%" }}>
+            <WebView
+              allowsInlineMediaPlayback
+              javaScriptEnabled
+              onError={() => setFalloVideo(true)}
+              onHttpError={() => setFalloVideo(true)}
+              originWhitelist={["*"]}
+              source={{ baseUrl: "https://watch.ojoguard.app", html: htmlDelVideo() }}
+              style={{ backgroundColor: "#000000", flex: 1 }}
+            />
+          </View>
+          <Text style={{ color: c.suave, fontSize: 12.5, lineHeight: 17 }}>
+            {falloVideo ? "No se pudo cargar el video. Revisa tu conexión a internet e inténtalo de nuevo." : "Sin sonido. El video se carga por internet."}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setVerVideo(false);
+              setFalloVideo(false);
+            }}
+            style={{ alignSelf: "flex-start", paddingVertical: 6 }}
+          >
+            <Text style={{ color: c.texto, fontSize: 14, fontWeight: "800" }}>Cerrar video</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityLabel="Ver presentación del reloj, sin sonido"
+          accessibilityRole="button"
+          onPress={() => {
+            setFalloVideo(false);
+            setVerVideo(true);
+          }}
+          style={{ alignItems: "center", backgroundColor: c.texto, borderRadius: 12, paddingVertical: 11 }}
+        >
+          <Text style={{ color: c.superficie, fontSize: 14.5, fontWeight: "800" }}>Ver presentación</Text>
+        </Pressable>
+      )}
+      {PUNTOS.map((p) => (
+        <View key={p.titulo} style={{ gap: 2 }}>
+          <Text style={{ color: c.texto, fontSize: 14.5, fontWeight: "800" }}>{p.titulo}</Text>
+          <Text style={{ color: c.suave, fontSize: 14, lineHeight: 20 }}>{p.texto}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function RelojCaidasAviso({ paleta }: { paleta: Paleta }) {
+  const [abierta, setAbierta] = useState(false);
 
   // El buscador de Ajustes puede desplegar esta tarjeta.
-  useEffect(
-    () =>
-      registrarApertura("reloj", () => {
-        setVerVideo(false);
-        setFalloVideo(false);
-        setAbierta(true);
-      }),
-    [],
-  );
+  useEffect(() => registrarApertura("reloj", () => setAbierta(true)), []);
   const c = {
     superficie: paleta.superficieHonda ?? paleta.superficie ?? "#FFFFFF",
     borde: paleta.borde ?? "#DFE4F0",
@@ -86,11 +142,7 @@ export function RelojCaidasAviso({ paleta }: { paleta: Paleta }) {
         accessibilityLabel="Reloj con detección de caídas"
         accessibilityRole="button"
         accessibilityState={{ expanded: abierta }}
-        onPress={() => {
-          setAbierta((v) => !v);
-          setVerVideo(false);
-          setFalloVideo(false);
-        }}
+        onPress={() => setAbierta((v) => !v)}
         style={{ alignItems: "center", flexDirection: "row", gap: 12, paddingHorizontal: 12, paddingVertical: 10 }}
       >
         <View style={{ alignItems: "center", backgroundColor: "#2F6FED", borderRadius: 10, height: 36, justifyContent: "center", width: 36 }}>
@@ -104,57 +156,7 @@ export function RelojCaidasAviso({ paleta }: { paleta: Paleta }) {
         </View>
         <Text style={{ color: c.suave, fontSize: 18, transform: [{ rotate: abierta ? "90deg" : "0deg" }] }}>›</Text>
       </Pressable>
-      {abierta ? (
-        <View style={{ borderColor: c.borde, borderTopWidth: 1, gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
-          {/* Ver presentación arriba (20/11/2026): el botón va ANTES de los textos para que se encuentre sin bajar. */}
-          {verVideo ? (
-            <View style={{ gap: 8 }}>
-              <View style={{ aspectRatio: 16 / 9, backgroundColor: "#000000", borderRadius: 10, overflow: "hidden", width: "100%" }}>
-                <WebView
-                  allowsInlineMediaPlayback
-                  javaScriptEnabled
-                  onError={() => setFalloVideo(true)}
-                  onHttpError={() => setFalloVideo(true)}
-                  originWhitelist={["*"]}
-                  source={{ baseUrl: "https://watch.ojoguard.app", html: htmlDelVideo() }}
-                  style={{ backgroundColor: "#000000", flex: 1 }}
-                />
-              </View>
-              <Text style={{ color: c.suave, fontSize: 12.5, lineHeight: 17 }}>
-                {falloVideo ? "No se pudo cargar el video. Revisa tu conexión a internet e inténtalo de nuevo." : "Sin sonido. El video se carga por internet."}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setVerVideo(false);
-                  setFalloVideo(false);
-                }}
-                style={{ alignSelf: "flex-start", paddingVertical: 6 }}
-              >
-                <Text style={{ color: c.texto, fontSize: 14, fontWeight: "800" }}>Cerrar video</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <Pressable
-              accessibilityLabel="Ver presentación del reloj, sin sonido"
-              accessibilityRole="button"
-              onPress={() => {
-                setFalloVideo(false);
-                setVerVideo(true);
-              }}
-              style={{ alignItems: "center", backgroundColor: c.texto, borderRadius: 12, paddingVertical: 11 }}
-            >
-              <Text style={{ color: c.superficie, fontSize: 14.5, fontWeight: "800" }}>Ver presentación</Text>
-            </Pressable>
-          )}
-          {PUNTOS.map((p) => (
-            <View key={p.titulo} style={{ gap: 2 }}>
-              <Text style={{ color: c.texto, fontSize: 14.5, fontWeight: "800" }}>{p.titulo}</Text>
-              <Text style={{ color: c.suave, fontSize: 14, lineHeight: 20 }}>{p.texto}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {abierta ? <RelojCaidasDetalle paleta={paleta} /> : null}
     </View>
   );
 }
