@@ -48,3 +48,6 @@ Fuente: secciones `CollapsibleSection` de `App.tsx` (lista de Luciano, 30/11) + 
 1. Nombres de los grupos y orden (no mueve piezas).
 2. Mover de a una pieza (empezar por Apariencia).
 3. Galería de intrusos (la última, tiene la decisión pendiente).
+
+## Estado
+- Etapa 1 (nombres): APLICADA el 30/11/2026 en la carpeta de la app (sale en la proxima build). Falta: etapa 2 (mover Apariencia y renombrar Preferencias) y etapa 3 (galeria de intrusos al Panel, al final).
