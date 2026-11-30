@@ -50,4 +50,4 @@ Fuente: secciones `CollapsibleSection` de `App.tsx` (lista de Luciano, 30/11) + 
 3. Galería de intrusos (la última, tiene la decisión pendiente).
 
 ## Estado
-- Etapa 1 (nombres) y etapa 2 (Apariencia -> "Preferencias y apariencia"): APLICADAS el 30/11/2026 en la carpeta de la app (salen en la proxima build). Datos del telefono -> Configuracion del dispositivo: APLICADO tambien. Falta: grupo "Diagnostico Ojo Guard"; medicamentos de hoy en Inicio; galeria de intrusos al Panel (al final).
+- Etapa 1 (nombres) y etapa 2 (Apariencia -> "Preferencias y apariencia"): APLICADAS el 30/11/2026 en la carpeta de la app (salen en la proxima build). Datos del telefono -> Configuracion del dispositivo: APLICADO tambien. Grupo "Diagnostico Ojo Guard": APLICADO (la tarjeta "Actualizar" se dejo en la lista a proposito). Falta: medicamentos de hoy en Inicio; galeria de intrusos al Panel (al final).
