@@ -2248,3 +2248,7 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Decision (30/11): `aplicar-perfil-sombra-panel.ps1` queda SIN aplicar (calculo ~11-13 ms de CPU > limite ~10 ms del plan Free; podria arrastrar a los otros crons del mismo minuto, p. ej. recordatorios de medicamentos). Antes de aplicarlo: pasar a Workers Paid (decision de Luciano) o reducir el trabajo por ejecucion.
 - Ruta /api/rvi/buildings (Overture): anduvo en las pruebas con plan Free; cada zona se cachea 30 dias, solo la primera consulta gasta CPU. Reversion: `.bak-contornos4`.
 - La pantalla de Facturacion tiene "Limites de gasto (Beta)": util para topar el gasto si se pasa a Paid.
+
+## 30/11/2026 - Luciano paso a Workers PAID ($5/mes)
+- Confirmado por captura de la pantalla de compra ("Compra completada", suscripcion activa). Incluye 10 M consultas/mes y CPU hasta 30 s por consulta (extra: +$0,30 por millon de consultas, +$0,02 por millon de ms de CPU).
+- Queda desbloqueado `aplicar-perfil-sombra-panel.ps1` (requiere `cuidado-lugares` ya aplicado; si no coincide el instalador no toca nada). Sigue en modo sombra: no cambia ningun aviso. Pendiente: que Luciano lo apruebe y poner un tope en Facturacion > "Limites de gasto" (opcional).
