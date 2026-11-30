@@ -21,8 +21,6 @@ assert MENSAJE in cola
 cabeza = '''# aplicar-pantallas-etapa1-app.ps1 - App (PROXIMA build): reorganizacion de pantallas, etapa 1 (solo nombres). El grupo "Permisos de Android" / "Permisos del iPhone" pasa a llamarse "Configuracion del dispositivo" (tambien en el buscador).
 # Luciano (30/11/2026). NO mueve ninguna pieza ni cambia ninguna funcion; no toca el mapa ni el Inicio. Toca src\\GruposConfiguracion.tsx y src\\indiceBusqueda.ts (respaldo .bak-pantallas1). Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
 '''
-i0 = base.index('$ErrorActionPreference'); j0 = base.index('Ok "Carpeta correcta"')
-cola = base[base.index('$descargas = @()'):].replace('.bak-version', '.bak-pantallas1')
 guardas = '''Ok "Carpeta correcta"
 foreach ($f in @("src\\GruposConfiguracion.tsx", "src\\indiceBusqueda.ts")) { if (-not (Test-Path (Join-Path $raiz $f))) { Mal ("No encuentro " + $f + " en esta carpeta."); return } }
 if ((Contar (Leer (Join-Path $raiz "src\\GruposConfiguracion.tsx")).texto 'titulo: "Configuración del dispositivo"') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }

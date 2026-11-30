@@ -118,5 +118,5 @@ if ($LASTEXITCODE -ne 0) {
     return
 }
 Write-Host ""
-Ok "LISTO: la app compila bien. Sale en la PROXIMA build (Android e iPhone)."
+Ok "LISTO: la app compila bien. El grupo de permisos ahora se llama Configuracion del dispositivo (sale en la PROXIMA build, Android e iPhone)."
 Write-Host ""
