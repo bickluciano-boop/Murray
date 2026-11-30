@@ -2276,3 +2276,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## 30/11/2026 - Cloudflare: limite de gasto configurado por Luciano
 - Luciano puso un limite de gasto en Facturacion > Limites de gasto (Beta). No se vio la pantalla ni el monto/tipo (aviso o bloqueo): preguntarle si hace falta. Plan: Workers Paid $5/mes.
+
+## 30/11/2026 - "Sin senal" a la familia: la senal de la PERSONA, no de un telefono (aplicar-sin-senal-persona-panel.ps1)
+- Pendiente del 12/11 ("Cautela mira solo el equipo primary"). Codigo real de Luciano (src\index.ts 2816-2867, `cuidadoCron`): el estado `e = cuidadoEstado(env, eq.email)` es POR CORREO pero el chequeo recorre CADA telefono con `device_role='primary'`. Con dos principales (uno callado, otro activo): el callado avisa y marca `silence_at`; el activo ve senal mas nueva y borra `silence_at`; en la vuelta siguiente (5 min) el callado vuelve a avisar => aviso repetido. Simulado: con 4 ciclos, antes 2 avisos, despues 0 (un telefono callado: 1 y 1; ambos callados: 1 y 1; otra persona activa no cuenta: 1 y 1).
+- Cambio: `cuidadoVistoPersona(equipos, email)` = senal mas reciente entre los principales aprobados de la persona; el reloj de silencio, el reinicio de `silence_at`, las horas del mensaje y la ultima ubicacion (telefono visto mas recientemente) usan esa senal. NO cambia: "dejo de responder" por equipo, bateria baja, perfilSombra (sigue por equipo). Pregunta de producto resuelta con Luciano (30/11, "si"): el robo/perdida lo cubre el aviso por equipo al dueno.
+- Respaldo `.bak-sensenalpersona`. Probado: anclas sobre las lineas reales (1 vez cada una) y simulacion del cron con node (4 escenarios). Instalador no probado de punta a punta (sin pwsh).
