@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { useEffect, useState } from "react";
 import { Image, Linking, Pressable, Text, View } from "react-native";
 
 import type { EvidenceAttempt } from "./evidenceHistory";
@@ -67,6 +68,11 @@ function fechaCorta(iso: string): string {
   return fecha.toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" });
 }
 
+function tiempo(segundos: number): string {
+  const total = Number.isFinite(segundos) && segundos > 0 ? Math.round(segundos) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 function abrirUbicacion(latitude: number, longitude: number) {
   void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`).catch(() => undefined);
 }
@@ -85,6 +91,7 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
     exitoFondo: paleta.exitoFondo ?? "#E6F4EA",
     exitoBorde: paleta.exitoBorde ?? "#9CCBA8",
     error: paleta.error ?? "#B3261E",
+    fondoAudio: paleta.fondo ?? "#F7F8FC",
   };
 
   const etiquetaFoto = (texto: string) => (
@@ -99,6 +106,47 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
     const primera = semanas[0];
     return primera ? { [primera.clave]: true } : {};
   });
+
+  // UN solo reproductor para toda la lista (como el del detalle): al tocar el ▶ de otro intento cambia la fuente y arranca.
+  const [activoId, setActivoId] = useState<string | null>(null);
+  const [pedirPlay, setPedirPlay] = useState(false);
+  const activo = attempts.find((intento) => intento.id === activoId) ?? null;
+  const reproductor = useAudioPlayer(activo?.audioUri ?? null);
+  const estadoAudio = useAudioPlayerStatus(reproductor);
+  useEffect(() => {
+    if (!pedirPlay || !activo?.audioUri) return;
+    setPedirPlay(false);
+    void (async () => {
+      await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+      reproductor.play();
+    })();
+  }, [pedirPlay, reproductor, activo?.audioUri]);
+  const detener = () => {
+    reproductor.pause();
+    setActivoId(null);
+    setPedirPlay(false);
+  };
+  const alternarAudio = (intento: EvidenceAttempt) => {
+    if (!intento.audioUri) return;
+    if (activoId === intento.id) {
+      if (estadoAudio.playing) {
+        reproductor.pause();
+        return;
+      }
+      if (estadoAudio.didJustFinish || (estadoAudio.duration > 0 && estadoAudio.currentTime >= estadoAudio.duration - 0.2)) void Promise.resolve(reproductor.seekTo(0)).catch(() => undefined);
+      void (async () => {
+        await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+        reproductor.play();
+      })();
+      return;
+    }
+    setActivoId(intento.id);
+    setPedirPlay(true);
+  };
+  const abrirDetalle = (intento: EvidenceAttempt) => {
+    reproductor.pause();
+    onOpen(intento);
+  };
 
   const tarjeta = (intento: EvidenceAttempt) => {
       const ubicacion = intento.location;
@@ -125,7 +173,7 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
             accessibilityHint="Abre el detalle de este intento"
             accessibilityLabel={`Intento de entrada del ${fechaCorta(intento.occurredAt)}. ${partes.join(", ")}`}
             accessibilityRole="button"
-            onPress={() => onOpen(intento)}
+            onPress={() => abrirDetalle(intento)}
             style={{ gap: 10 }}
           >
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -160,10 +208,31 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
               ))}
             </View>
           </Pressable>
+          {intento.audioUri ? (
+            <View style={{ alignItems: "center", backgroundColor: c.fondoAudio, borderColor: c.borde, borderRadius: 12, borderWidth: 1, flexDirection: "row", gap: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <Pressable
+                accessibilityLabel={activoId === intento.id && estadoAudio.playing ? "Pausar el audio de este intento" : "Reproducir el audio de este intento"}
+                accessibilityRole="button"
+                onPress={() => alternarAudio(intento)}
+                style={{ alignItems: "center", backgroundColor: c.texto, borderRadius: 18, height: 36, justifyContent: "center", width: 36 }}
+              >
+                <Text style={{ color: c.superficie, fontSize: 15, fontWeight: "900" }}>{activoId === intento.id && estadoAudio.playing ? "❚❚" : "▶"}</Text>
+              </Pressable>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={{ color: c.texto, fontSize: 13.5, fontWeight: "800" }}>Audio de evidencia</Text>
+                <View style={{ backgroundColor: c.borde, borderRadius: 3, height: 5, overflow: "hidden" }}>
+                  <View style={{ backgroundColor: c.dorado, height: 5, width: activoId === intento.id && estadoAudio.duration > 0 ? `${Math.min(100, Math.max(0, (estadoAudio.currentTime / estadoAudio.duration) * 100))}%` : "0%" }} />
+                </View>
+              </View>
+              <Text style={{ color: c.suave, fontSize: 13, fontVariant: ["tabular-nums"], fontWeight: "700" }}>
+                {activoId === intento.id ? `${tiempo(estadoAudio.currentTime)} / ${tiempo(estadoAudio.duration > 0 ? estadoAudio.duration : intento.audioDurationSeconds ?? 0)}` : tiempo(intento.audioDurationSeconds ?? 0)}
+              </Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => onOpen(intento)}
+              onPress={() => abrirDetalle(intento)}
               style={{ alignItems: "center", backgroundColor: c.texto, borderRadius: 12, flex: 1, paddingVertical: 11 }}
             >
               <Text style={{ color: c.superficie, fontSize: 14.5, fontWeight: "800" }}>Ver detalle</Text>
@@ -195,7 +264,10 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
               accessibilityLabel={`${semana.titulo}, ${cuantos} intento${cuantos === 1 ? "" : "s"}`}
               accessibilityRole="button"
               accessibilityState={{ expanded: abierta }}
-              onPress={() => setAbiertas((previas) => ({ ...previas, [semana.clave]: !previas[semana.clave] }))}
+              onPress={() => {
+                if (abierta && activoId !== null && semana.intentos.some((intento) => intento.id === activoId)) detener();
+                setAbiertas((previas) => ({ ...previas, [semana.clave]: !previas[semana.clave] }));
+              }}
               style={{ alignItems: "center", backgroundColor: abierta ? c.doradoFondo : c.superficie, borderColor: abierta ? c.doradoBorde : c.borde, borderRadius: 14, borderWidth: 1, flexDirection: "row", gap: 10, justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 12 }}
             >
               <View style={{ flex: 1, gap: 1 }}>
