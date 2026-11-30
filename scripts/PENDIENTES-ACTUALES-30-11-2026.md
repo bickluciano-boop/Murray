@@ -9,7 +9,7 @@ Armado leyendo `PENDIENTES-OJO-GUARD.md` (las notas completas, 2.263 lineas). **
 4. **Modo Cautela**: mira solo el equipo "primary"; considerar la actividad de la persona en cualquiera de sus equipos.
 5. **Cuentas propias de Guido y papa (#48)**: hay plan de diseno (19/11), nada hecho.
 6. **Reorganizacion de pantallas de la app**: propuesta de Luciano con mi opinion (19/11), sin cambios hechos.
-7. **Plan de Cloudflare**: ya es Workers Paid. Opcional: poner un tope en Facturacion > "Limites de gasto".
+7. **Plan de Cloudflare**: HECHO el 30/11 (Workers Paid y limite de gasto puesto por Luciano; no se vio el monto ni si es aviso o bloqueo).
 
 ## Esperando algo de afuera
 8. **Pisos del edificio (visor 3D)**: respuesta del IGN (mail enviado) y relevamiento de pisos de CABA (formato/licencia sin confirmar). La franja del visor sigue siendo un rango de ejemplo.

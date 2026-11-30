@@ -2273,3 +2273,6 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Un telefono con app vieja (sin el canal `ojo-medicamentos`) usa el canal de respaldo del sistema (sonido normal). Respaldo `.bak-cuidadocanal`.
 - Probado: anclas sobre las lineas reales pegadas por Luciano (1 vez cada una, y las lineas de "permiso" y "sos apagado" quedan intactas), y la funcion (6 tipos) con node. No probado en telefonos ni el instalador de punta a punta (sin pwsh).
 - APLICADO el 30/11/2026 (18be4f1, panel version 62f89399): anclas 1 vez cada una, respaldo `.bak-cuidadocanal`, largo 679914 = esperado, deploy OK. Falta oir/ver el cambio en un Android real (aparece la proxima vez que se dispare uno de esos avisos).
+
+## 30/11/2026 - Cloudflare: limite de gasto configurado por Luciano
+- Luciano puso un limite de gasto en Facturacion > Limites de gasto (Beta). No se vio la pantalla ni el monto/tipo (aviso o bloqueo): preguntarle si hace falta. Plan: Workers Paid $5/mes.
