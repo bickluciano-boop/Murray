@@ -38,11 +38,11 @@ Fuente: secciones `CollapsibleSection` de `App.tsx` (lista de Luciano, 30/11) + 
 | SOS (3 s) | Botón fijo, separado | No |
 | Mapa de Inicio | **No se toca** | No |
 
-## Decisiones que faltan (de Luciano)
-1. Galería "Intentos de entrada": ¿Panel o Alertas de Inicio? (Antes verificar que el Panel web de la barra muestre las fotos de intrusos.)
-2. Medicamentos de hoy en Inicio: ¿sí o se queda en Familia?
-3. Envíos pendientes y conexión con Ojo Guard MS en "Diagnóstico Ojo Guard": ¿de acuerdo?
-4. Dr. Ojo Guard: ¿Diagnóstico o su propio lugar?
+## Decisiones de Luciano (30/11/2026)
+1. Galería "Intentos de entrada" → **Panel**. (Antes de quitarla de Ajustes: verificar que el Panel web muestre las fotos de intrusos; si no, NO se quita.)
+2. Medicamentos de hoy / pendientes → **Inicio** (sin tocar el mapa: va como pieza aparte, nunca dentro del mapa).
+3. Envíos pendientes y conexión con Ojo Guard MS → **Diagnóstico Ojo Guard**. Aprobado.
+4. Dr. Ojo Guard → **Diagnóstico Ojo Guard**.
 
 ## Etapas (después de aprobar la tabla), cada una con respaldo, prueba y marcha atrás
 1. Nombres de los grupos y orden (no mueve piezas).
