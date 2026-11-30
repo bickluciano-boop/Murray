@@ -5,7 +5,7 @@ Armado leyendo `PENDIENTES-OJO-GUARD.md` (las notas completas, 2.263 lineas). **
 ## Abierto y accionable
 1. **Perfil-sombra (motor de perfil)**: ya aplicado y andando (7 perfiles, 13 avisos anotados al 30/11). Repetir la comparacion real vs sombra el **7/12** (recordatorio puesto). Antes de que decida algo: permiso de la persona, pantalla "Lo que Ojo Guard aprendio de ti" y revision legal.
 2. **Pestaña Mapa de la consola**: HECHO el 30/11 (la orden guardada ya no promete ejecutarse sola; "En Casa" y ubicacion aproximada ya estaban). Solo falta "En Casa" en la tarjeta de relojes.
-3. **Avisos de medicamentos a la familia** ("X todavia no confirmo su medicamento"): siguen por el canal silencioso; a decidir.
+3. **Avisos de cuidado a los referentes**: HECHO el 30/11 (remedio sin confirmar, Buen dia sin contestar y sin senal suenan corto en Android; los informativos siguen silenciosos). Falta oirlo en un Android real.
 4. **Modo Cautela**: mira solo el equipo "primary"; considerar la actividad de la persona en cualquiera de sus equipos.
 5. **Cuentas propias de Guido y papa (#48)**: hay plan de diseno (19/11), nada hecho.
 6. **Reorganizacion de pantallas de la app**: propuesta de Luciano con mi opinion (19/11), sin cambios hechos.
