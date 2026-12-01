@@ -29,7 +29,8 @@ type Props = {
 
 type Celda = {
   clave: string;
-  titulo: string;
+  /** El nombre, un elemento por renglón: una palabra sola va entera en un renglón; si son dos, una arriba y otra abajo (nunca se parte una palabra). */
+  lineas: string[];
   etiqueta: string;
   icono: ReactNode;
   activa?: boolean;
@@ -111,27 +112,27 @@ export function GrillaAjustes({ paleta, android, onElegir }: Props) {
   useEffect(() => registrarApertura("reloj", () => setRelojAbierto(true)), []);
 
   const filaUno: Celda[] = [
-    { clave: "salud", titulo: "Salud", etiqueta: "Salud y emergencias. Tu tarjeta de salud", icono: <IconoSalud />, onPress: () => setSaludAbierta(true) },
+    { clave: "salud", lineas: ["Salud"], etiqueta: "Salud y emergencias. Tu tarjeta de salud", icono: <IconoSalud />, onPress: () => setSaludAbierta(true) },
     {
       clave: "reloj",
-      titulo: "Reloj",
+      lineas: ["Reloj"],
       etiqueta: "Reloj con detección de caídas. Un complemento por si te caes",
       icono: <IconoReloj />,
       activa: relojAbierto,
       onPress: () => setRelojAbierto((v) => !v),
     },
-    { clave: "familia", titulo: "Familia", etiqueta: "Familia y amigos. Unirme con un código, pausar mi ubicación y el SOS", icono: <IconoImagen clave="familia" />, onPress: () => onElegir("familia") },
+    { clave: "familia", lineas: ["Familia"], etiqueta: "Familia y amigos. Unirme con un código, pausar mi ubicación y el SOS", icono: <IconoImagen clave="familia" />, onPress: () => onElegir("familia") },
   ];
   const filaDos: Celda[] = [
-    { clave: "claves", titulo: "Claves y seguridad", etiqueta: "Claves y seguridad. PIN de administrador, evidencia y detección de intentos", icono: <IconoCandado color={c.texto} />, onPress: () => onElegir("claves") },
-    { clave: "fotos", titulo: "Evidencias", etiqueta: "Evidencias. Los intentos de entrada de este teléfono, con fotos, audio y ubicación", icono: <IconoImagen clave="fotos" />, onPress: () => onElegir("fotos") },
-    { clave: "perdido", titulo: "Modo perdido", etiqueta: "Modo perdido y cercanía", icono: <IconoImagen clave="perdido" />, onPress: () => onElegir("perdido") },
+    { clave: "claves", lineas: ["Claves y", "seguridad"], etiqueta: "Claves y seguridad. PIN de administrador, evidencia y detección de intentos", icono: <IconoCandado color={c.texto} />, onPress: () => onElegir("claves") },
+    { clave: "fotos", lineas: ["Evidencias"], etiqueta: "Evidencias. Los intentos de entrada de este teléfono, con fotos, audio y ubicación", icono: <IconoImagen clave="fotos" />, onPress: () => onElegir("fotos") },
+    { clave: "perdido", lineas: ["Modo", "perdido"], etiqueta: "Modo perdido y cercanía", icono: <IconoImagen clave="perdido" />, onPress: () => onElegir("perdido") },
   ];
   const filaTres: Celda[] = [
-    { clave: "preferencias", titulo: "Preferencias", etiqueta: "Preferencias y apariencia. Modo noche, fondo, modo preventivo y envíos pendientes", icono: <IconoImagen clave="preferencias" />, onPress: () => onElegir("preferencias") },
-    { clave: "diagnostico", titulo: "Diagnóstico", etiqueta: "Diagnóstico Ojo Guard. Chequeo del teléfono, envíos pendientes y conexión", icono: <IconoImagen clave="diagnostico" />, onPress: () => onElegir("diagnostico") },
+    { clave: "preferencias", lineas: ["Preferencias"], etiqueta: "Preferencias y apariencia. Modo noche, fondo, modo preventivo y envíos pendientes", icono: <IconoImagen clave="preferencias" />, onPress: () => onElegir("preferencias") },
+    { clave: "diagnostico", lineas: ["Diagnóstico"], etiqueta: "Diagnóstico Ojo Guard. Chequeo del teléfono, envíos pendientes y conexión", icono: <IconoImagen clave="diagnostico" />, onPress: () => onElegir("diagnostico") },
     ...(android
-      ? [{ clave: "actualizacion", titulo: "Actualizar", etiqueta: "Actualizar Ojo Guard. Versión instalada y buscar una nueva", icono: <IconoImagen clave="actualizacion" />, onPress: () => onElegir("actualizacion") }]
+      ? [{ clave: "actualizacion", lineas: ["Actualizar"], etiqueta: "Actualizar Ojo Guard. Versión instalada y buscar una nueva", icono: <IconoImagen clave="actualizacion" />, onPress: () => onElegir("actualizacion") }]
       : []),
   ];
 
@@ -158,12 +159,13 @@ export function GrillaAjustes({ paleta, android, onElegir }: Props) {
           }}
         >
           {x.icono}
-          {/* Altura fija para dos renglones: así los íconos quedan a la misma altura en los tres cuadraditos de cada fila. */}
-          <View style={{ height: 34, justifyContent: "center" }}>
-            {/* Mismo tamaño en todos los cuadraditos (el de "Diagnóstico", 30/11/2026): sin achicar el texto; si no entra en una línea, pasa a dos. */}
-            <Text numberOfLines={2} style={{ color: c.texto, fontSize: 13, fontWeight: "800", lineHeight: 16, textAlign: "center" }}>
-              {x.titulo}
-            </Text>
+          {/* Un renglón por línea del nombre, todos con el mismo tamaño (11,5): una palabra sola va entera y las de dos van una arriba y otra abajo. Si alguna no entrara, se achica sola en vez de partirse. */}
+          <View style={{ height: 30, justifyContent: "center" }}>
+            {x.lineas.map((linea) => (
+              <Text key={linea} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} minimumFontScale={0.8} numberOfLines={1} style={{ color: c.texto, fontSize: 11.5, fontWeight: "800", lineHeight: 14, textAlign: "center" }}>
+                {linea}
+              </Text>
+            ))}
           </View>
         </Pressable>
       ))}
