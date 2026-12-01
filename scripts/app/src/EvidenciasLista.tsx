@@ -31,8 +31,16 @@ function lunesDe(fecha: Date): number | null {
   return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() - desdeLunes).getTime();
 }
 
-function diaMes(ms: number): string {
-  return new Date(ms).toLocaleDateString("es-AR", { day: "numeric", month: "short" }).replace(".", "");
+function nombreMes(ms: number): string {
+  return new Date(ms).toLocaleDateString("es-AR", { month: "short" }).replace(".", "");
+}
+
+/** "16 al 22 nov" si la semana cae en un solo mes; "29 nov al 5 dic" si cruza de mes. */
+function rangoSemana(lunes: number): string {
+  const domingo = lunes + 6 * DIA_MS;
+  const ini = new Date(lunes);
+  const fin = new Date(domingo);
+  return ini.getMonth() === fin.getMonth() ? `${ini.getDate()} al ${fin.getDate()} ${nombreMes(domingo)}` : `${ini.getDate()} ${nombreMes(lunes)} al ${fin.getDate()} ${nombreMes(domingo)}`;
 }
 
 type Semana = { clave: string; titulo: string; intentos: EvidenceAttempt[] };
@@ -53,7 +61,7 @@ export function agruparPorSemana(intentos: EvidenceAttempt[], ahora: Date): Sema
             ? "Esta semana"
             : esta !== null && lunes === esta - 7 * DIA_MS
               ? "Semana pasada"
-              : `Semana del ${diaMes(lunes)} al ${diaMes(lunes + 6 * DIA_MS)}`;
+              : `Semana del ${rangoSemana(lunes)}`;
       grupo = { clave, titulo, intentos: [] };
       grupos.set(clave, grupo);
     }
@@ -65,7 +73,9 @@ export function agruparPorSemana(intentos: EvidenceAttempt[], ahora: Date): Sema
 function fechaCorta(iso: string): string {
   const fecha = new Date(iso);
   if (Number.isNaN(fecha.getTime())) return "Fecha desconocida";
-  return fecha.toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" });
+  const dia = fecha.toLocaleDateString("es-AR", { day: "numeric", month: "short" }).replace(".", "");
+  const hora = fecha.toLocaleTimeString("es-AR", { hour: "numeric", minute: "2-digit" });
+  return `${dia} ${fecha.getFullYear()} · ${hora}`;
 }
 
 function tiempo(segundos: number): string {
@@ -194,12 +204,12 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
             </View>
             <View style={{ gap: 4 }}>
               <View style={{ alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "space-between" }}>
-                <Text style={{ color: c.dorado, flexShrink: 1, fontSize: 11.5, fontWeight: "800", letterSpacing: 0.6 }}>INTENTO REGISTRADO</Text>
+                <Text style={{ color: c.dorado, flexShrink: 1, fontSize: 11.5, fontWeight: "800", letterSpacing: 0.6 }}>INTENTO</Text>
                 <View style={{ backgroundColor: envio.fondo, borderColor: envio.borde, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 3 }}>
                   <Text style={{ color: envio.color, fontSize: 12, fontWeight: "800" }}>{envio.texto}</Text>
                 </View>
               </View>
-              <Text style={{ color: c.texto, fontSize: 19, fontWeight: "800", lineHeight: 24 }}>{fechaCorta(intento.occurredAt)}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={{ color: c.texto, fontSize: 19, fontWeight: "800", lineHeight: 24 }}>{fechaCorta(intento.occurredAt)}</Text>
             </View>
             {direccion ? <Text numberOfLines={2} style={{ color: c.suave, fontSize: 13.5, lineHeight: 19 }}>{direccion} (aprox.)</Text> : null}
             <View style={{ columnGap: 14, flexDirection: "row", flexWrap: "wrap", rowGap: 2 }}>
@@ -254,7 +264,7 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
 
   return (
     <View style={{ gap: 12 }}>
-      <Text style={{ color: c.suave, fontSize: 13, lineHeight: 18 }}>Agrupado por semana: la más reciente arriba. Tocá una semana para abrirla o cerrarla, y un intento para ver el detalle.</Text>
+      <Text maxFontSizeMultiplier={1.15} style={{ color: c.suave, fontSize: 13, lineHeight: 18 }}>Lo más reciente va arriba. Tocá una semana para abrirla.</Text>
       {semanas.map((semana) => {
         const abierta = Boolean(abiertas[semana.clave]);
         const cuantos = semana.intentos.length;
@@ -271,7 +281,7 @@ export function EvidenciasLista({ attempts, paleta, onOpen, ahora }: Props) {
               style={{ alignItems: "center", backgroundColor: abierta ? c.doradoFondo : c.superficie, borderColor: abierta ? c.doradoBorde : c.borde, borderRadius: 14, borderWidth: 1, flexDirection: "row", gap: 10, justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 12 }}
             >
               <View style={{ flex: 1, gap: 1 }}>
-                <Text style={{ color: c.texto, fontSize: 15.5, fontWeight: "800" }}>{semana.titulo}</Text>
+                <Text maxFontSizeMultiplier={1.15} style={{ color: c.texto, fontSize: 15.5, fontWeight: "800" }}>{semana.titulo}</Text>
                 <Text style={{ color: c.suave, fontSize: 13 }}>{cuantos} intento{cuantos === 1 ? "" : "s"}</Text>
               </View>
               <Text style={{ color: c.dorado, fontSize: 22, transform: [{ rotate: abierta ? "90deg" : "0deg" }] }}>›</Text>
