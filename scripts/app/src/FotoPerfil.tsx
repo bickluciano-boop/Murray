@@ -5,6 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { cargarIdentidad, guardarPerfil, mismoArchivo } from "./ArranqueIdentidad";
 import { dejarDeCompartirFoto, fotoSubida, marcarFotoSubida, subirFotoPerfil } from "./fotoPerfilServidor";
 import { Icono } from "./Iconos";
+import { MiNombre } from "./MiNombre";
 import { avisarCamaraAbierta, soltarAvisoCamara, type PaletaIdentidad } from "./VerificarIdentidad";
 
 // Tarjeta "Mi foto de perfil" dentro de Perfil: ver la foto, cambiarla con la camara de la app (en algunos Android, como Xiaomi, la camara del
@@ -56,7 +57,7 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
     }
     if (!concedido) {
       setSinPermiso(true);
-      setAviso("Necesitamos la cámara para sacar la foto. Activala en los ajustes del teléfono y volvé.");
+      setAviso("Necesitamos la cámara para sacar la foto. Actívala en los ajustes del teléfono y vuelve.");
       return;
     }
     setNuevaUri(null);
@@ -81,7 +82,7 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
         setFotoRota(false);
         setCamaraAbierta(false);
       } else {
-        setAviso("No se pudo sacar la foto. Probá de nuevo.");
+        setAviso("No se pudo sacar la foto. Prueba de nuevo.");
       }
     } finally {
       setOcupado(false);
@@ -103,7 +104,7 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
         setFotoRota(false);
       }
     } catch {
-      setAviso("No se pudo abrir la galería. Probá de nuevo.");
+      setAviso("No se pudo abrir la galería. Prueba de nuevo.");
     } finally {
       soltarAvisoCamara();
       setOcupado(false);
@@ -123,9 +124,9 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
         if (subida) await marcarFotoSubida(guardada.perfilUri);
         setCompartida(subida);
         setNuevaUri(null);
-        setAviso(subida ? "Listo, tu foto de perfil quedó guardada y tu círculo ya la ve." : "Tu foto quedó guardada en este teléfono, pero no se pudo compartir con tu círculo. Revisá la conexión y tocá Compartir con mi círculo.");
+        setAviso(subida ? "Listo, tu foto de perfil quedó guardada y tu círculo ya la ve." : "Tu foto quedó guardada en este teléfono, pero no se pudo compartir con tu círculo. Revisa la conexión y toca Compartir con mi círculo.");
       } else {
-        setAviso("No se pudo guardar la foto. Revisá que el teléfono tenga espacio y probá de nuevo.");
+        setAviso("No se pudo guardar la foto. Revisa que el teléfono tenga espacio y prueba de nuevo.");
       }
     } finally {
       setOcupado(false);
@@ -140,7 +141,7 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
       const subida = await subirFotoPerfil(perfilUri);
       if (subida) await marcarFotoSubida(perfilUri);
       setCompartida(subida);
-      setAviso(subida ? "Listo, tu círculo ya ve tu foto." : "No se pudo compartir. Revisá la conexión y probá de nuevo.");
+      setAviso(subida ? "Listo, tu círculo ya ve tu foto." : "No se pudo compartir. Revisa la conexión y prueba de nuevo.");
     } finally {
       setOcupado(false);
     }
@@ -153,91 +154,109 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
     try {
       const listo = await dejarDeCompartirFoto();
       if (listo) setCompartida(false);
-      setAviso(listo ? "Listo: tu círculo ya no ve tu foto. Sigue guardada en este teléfono y la podés volver a compartir cuando quieras." : "No se pudo dejar de compartir. Revisá la conexión y probá de nuevo.");
+      setAviso(listo ? "Listo: tu círculo ya no ve tu foto. Sigue guardada en este teléfono y la puedes volver a compartir cuando quieras." : "No se pudo dejar de compartir. Revisa la conexión y prueba de nuevo.");
     } finally {
       setOcupado(false);
     }
   }
 
-  const boton = (texto: string, onPress: () => void, opciones: { principal?: boolean; deshabilitado?: boolean } = {}) => (
+  // Botones chicos (36 de alto): la tarjeta ocupa poco lugar y todo se ve sin bajar.
+  const chico = (texto: string, onPress: () => void, opciones: { principal?: boolean; deshabilitado?: boolean } = {}) => (
     <Pressable
       accessibilityRole="button"
       disabled={opciones.deshabilitado === true}
       onPress={onPress}
       style={{
-        height: 50,
-        borderRadius: 25,
+        minHeight: 38,
+        borderRadius: 19,
         alignItems: "center",
         justifyContent: "center",
+        paddingHorizontal: 14,
         backgroundColor: opciones.principal ? paleta.doradoRelleno : "transparent",
         borderWidth: opciones.principal ? 0 : 1.5,
         borderColor: azul,
         opacity: opciones.deshabilitado ? 0.45 : 1,
       }}
     >
-      <Text style={{ color: opciones.principal ? paleta.sobreDorado : azul, fontSize: 15, fontWeight: "800" }}>{texto}</Text>
+      <Text maxFontSizeMultiplier={1.15} style={{ color: opciones.principal ? paleta.sobreDorado : azul, fontSize: 14, fontWeight: "800" }}>{texto}</Text>
     </Pressable>
   );
 
   const mostrada = nuevaUri ?? perfilUri;
   const sinFoto = !mostrada || (fotoRota && !nuevaUri);
 
+  const avatar = cargando ? (
+    <View style={{ width: 84, height: 84, alignItems: "center", justifyContent: "center" }}>
+      <ActivityIndicator color={azul} />
+    </View>
+  ) : !sinFoto ? (
+    <Image onError={() => setFotoRota(true)} source={{ uri: mostrada ?? "" }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: DORADO }} />
+  ) : (
+    <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: azulSuave, borderWidth: 2, borderStyle: "dashed", borderColor: DORADO, alignItems: "center", justifyContent: "center" }}>
+      <Icono nombre="persona" color={azul} tam={40} />
+    </View>
+  );
+
   return (
-    <View style={{ backgroundColor: paleta.superficie, borderRadius: 18, borderWidth: 1, borderColor: paleta.borde, padding: 18, marginBottom: 14 }}>
-      <Text accessibilityRole="header" style={{ color: paleta.texto, fontSize: 19, fontWeight: "800" }}>
-        Mi foto de perfil
-      </Text>
-      <Text style={{ color: paleta.textoMedio, fontSize: 14, lineHeight: 21, marginTop: 6 }}>
-        Es tu foto dentro de Ojo Guard. La ven las personas con las que compartís (tu círculo), en el mapa y en la lista, y la podés cambiar cuando quieras.
-      </Text>
-      <View style={{ alignItems: "center", marginTop: 16 }}>
-        {cargando ? (
-          <ActivityIndicator color={azul} />
-        ) : camaraAbierta ? (
+    <>
+    <MiNombre paleta={paleta} noche={noche} />
+    <View style={{ backgroundColor: paleta.superficie, borderRadius: 16, borderWidth: 1, borderColor: paleta.borde, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+      {camaraAbierta ? (
+        <View style={{ alignItems: "center", gap: 10 }}>
           <View style={{ width: 200, height: 200, borderRadius: 100, overflow: "hidden", borderWidth: 4, borderColor: DORADO, backgroundColor: "#000" }}>
-            <CameraView ref={camaraRef} facing="front" animateShutter={false} onCameraReady={() => setCamaraLista(true)} style={{ flex: 1 }} />
+            <CameraView ref={camaraRef} facing="front" mirror animateShutter={false} onCameraReady={() => setCamaraLista(true)} style={{ flex: 1 }} />
           </View>
-        ) : !sinFoto ? (
-          <Image onError={() => setFotoRota(true)} source={{ uri: mostrada ?? "" }} resizeMode="cover" style={{ width: 160, height: 160, borderRadius: 80, borderWidth: 4, borderColor: DORADO }} />
-        ) : (
-          <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: azulSuave, borderWidth: 2, borderStyle: "dashed", borderColor: DORADO, alignItems: "center", justifyContent: "center" }}>
-            <Icono nombre="persona" color={azul} tam={64} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+            {chico(camaraLista ? "Sacar la foto" : "Preparando la cámara…", () => void sacarConCamara(), { principal: true, deshabilitado: ocupado || !camaraLista })}
+            {chico("Cancelar", () => setCamaraAbierta(false), { deshabilitado: ocupado })}
           </View>
-        )}
-      </View>
+        </View>
+      ) : (
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 14 }}>
+          {avatar}
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ color: paleta.texto, fontSize: 16, fontWeight: "800" }}>
+              Mi foto de perfil
+            </Text>
+            <Text maxFontSizeMultiplier={1.15} style={{ color: paleta.textoMedio, fontSize: 12.5, lineHeight: 17 }}>
+              La ve tu círculo en el mapa y las listas.
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {nuevaUri ? (
+                <>
+                  {chico("Usar esta foto", () => void usarFoto(), { principal: true, deshabilitado: ocupado })}
+                  {chico("Sacar otra", () => void abrirCamara(), { deshabilitado: ocupado })}
+                  {chico("Cancelar", () => setNuevaUri(null), { deshabilitado: ocupado })}
+                </>
+              ) : (
+                <>
+                  {chico(perfilUri ? "Cámara" : "Sacarme una foto", () => void abrirCamara(), { principal: !(perfilUri && !compartida), deshabilitado: ocupado || cargando })}
+                  {chico("Galería", () => void elegirDeGaleria(), { deshabilitado: ocupado || cargando })}
+                  {perfilUri && !compartida ? chico("Compartir con mi círculo", () => void compartirAhora(), { principal: true, deshabilitado: ocupado }) : null}
+                  {sinPermiso ? chico("Abrir ajustes", () => void Linking.openSettings()) : null}
+                </>
+              )}
+            </View>
+          </View>
+        </View>
+      )}
       {fotoRota && !nuevaUri && perfilUri ? (
-        <Text style={{ color: paleta.textoMedio, fontSize: 13.5, lineHeight: 19, marginTop: 12, textAlign: "center" }}>
-          No encontramos tu foto en este teléfono. Sacá o elegí una nueva para que vuelva a verse.
+        <Text style={{ color: paleta.textoMedio, fontSize: 13, lineHeight: 18, marginTop: 10 }}>
+          No encontramos tu foto en este teléfono. Saca o elige una nueva para que vuelva a verse.
         </Text>
       ) : null}
       {aviso ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: sinPermiso ? paleta.peligro : paleta.textoMedio, fontSize: 13.5, lineHeight: 19, marginTop: 12, textAlign: "center" }}>
+        <Text accessibilityLiveRegion="polite" style={{ color: sinPermiso ? paleta.peligro : paleta.textoMedio, fontSize: 13, lineHeight: 18, marginTop: 10 }}>
           {aviso}
         </Text>
       ) : null}
-      {ocupado && !camaraAbierta ? <ActivityIndicator color={azul} style={{ marginTop: 12 }} /> : null}
-      <View style={{ gap: 10, marginTop: 16 }}>
-        {camaraAbierta ? (
-          <>
-            {boton(camaraLista ? "Sacar la foto" : "Preparando la cámara…", () => void sacarConCamara(), { principal: true, deshabilitado: ocupado || !camaraLista })}
-            {boton("Cancelar", () => setCamaraAbierta(false), { deshabilitado: ocupado })}
-          </>
-        ) : nuevaUri ? (
-          <>
-            {boton("Usar esta foto", () => void usarFoto(), { principal: true, deshabilitado: ocupado })}
-            {boton("Sacar otra", () => void abrirCamara(), { deshabilitado: ocupado })}
-            {boton("Cancelar", () => setNuevaUri(null), { deshabilitado: ocupado })}
-          </>
-        ) : (
-          <>
-            {boton(perfilUri ? "Cambiar con la cámara" : "Sacarme una foto", () => void abrirCamara(), { principal: !(perfilUri && !compartida), deshabilitado: ocupado || cargando })}
-            {boton("Elegir de la galería", () => void elegirDeGaleria(), { deshabilitado: ocupado || cargando })}
-            {perfilUri && !compartida ? boton("Compartir con mi círculo", () => void compartirAhora(), { principal: true, deshabilitado: ocupado }) : null}
-            {perfilUri && compartida ? boton("Dejar de compartir mi foto", () => void dejarDeCompartir(), { deshabilitado: ocupado }) : null}
-            {sinPermiso ? boton("Abrir ajustes del teléfono", () => void Linking.openSettings()) : null}
-          </>
-        )}
-      </View>
+      {ocupado && !camaraAbierta ? <ActivityIndicator color={azul} style={{ marginTop: 10 }} /> : null}
+      {perfilUri && compartida && !camaraAbierta && !nuevaUri ? (
+        <Pressable accessibilityRole="button" disabled={ocupado} onPress={() => void dejarDeCompartir()} style={{ alignSelf: "flex-start", opacity: ocupado ? 0.45 : 1, paddingTop: 10 }}>
+          <Text maxFontSizeMultiplier={1.15} style={{ color: azul, fontSize: 13.5, fontWeight: "800" }}>Dejar de compartir mi foto</Text>
+        </Pressable>
+      ) : null}
     </View>
+    </>
   );
 }

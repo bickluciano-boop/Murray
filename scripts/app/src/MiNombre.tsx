@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { loadNativeEnrollment } from "./remoteStorage";
 import type { PaletaIdentidad } from "./VerificarIdentidad";
 
-// Tarjeta "Mi nombre" dentro de Perfil: es como te ven las personas de tu circulo en el mapa y en las listas. Si no ponés ninguno, te ven con el
+// Tarjeta "Mi nombre" dentro de Perfil: es como te ven las personas de tu circulo en el mapa y en las listas. Si no pones ninguno, te ven con el
 // nombre que te puso quien te invito. Se guarda en el servidor (el mismo para todos los que te ven).
 
 const URL_API = "https://ojo-guard-ms-api.bickluciano.workers.dev";
@@ -64,7 +64,7 @@ export function MiNombre({ paleta, noche }: { paleta: PaletaIdentidad; noche: bo
     const r = await pedir("/api/native/profile-name", { name: nombre });
     setOcupado(false);
     if (!r.ok) {
-      setAviso("No se pudo guardar el nombre. Revisá la conexión e intentá de nuevo.");
+      setAviso("No se pudo guardar el nombre. Revisa la conexión e intenta de nuevo.");
       return;
     }
     setGuardado(r.nombre);
@@ -73,56 +73,53 @@ export function MiNombre({ paleta, noche }: { paleta: PaletaIdentidad; noche: bo
   }
 
   return (
-    <View style={{ backgroundColor: paleta.superficie, borderRadius: 18, borderWidth: 1, borderColor: paleta.borde, padding: 18, marginBottom: 14 }}>
-      <Text accessibilityRole="header" style={{ color: paleta.texto, fontSize: 19, fontWeight: "800" }}>
-        Mi nombre
-      </Text>
-      <Text style={{ color: paleta.textoMedio, fontSize: 14, lineHeight: 21, marginTop: 6 }}>
-        Así te ven las personas de tu círculo en el mapa y en las listas. Si no ponés ninguno, te ven con el nombre que te puso quien te invitó.
-      </Text>
+    <View style={{ backgroundColor: paleta.superficie, borderRadius: 16, borderWidth: 1, borderColor: paleta.borde, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ color: paleta.texto, fontSize: 16, fontWeight: "800" }}>
+          Mi nombre
+        </Text>
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={{ color: paleta.textoMedio, flexShrink: 1, fontSize: 12.5 }}>
+          Así te ven en el mapa y las listas
+        </Text>
+      </View>
       {cargando ? (
-        <ActivityIndicator color={azul} style={{ marginTop: 14 }} />
+        <ActivityIndicator color={azul} style={{ marginTop: 10 }} />
       ) : (
         <>
-          <TextInput
-            accessibilityLabel="Mi nombre"
-            value={valor}
-            onChangeText={(texto) => {
-              setValor(texto.slice(0, LARGO_MAXIMO));
-              setAviso("");
-            }}
-            maxLength={LARGO_MAXIMO}
-            autoCapitalize="words"
-            autoCorrect={false}
-            placeholder="Cómo querés que te vean"
-            placeholderTextColor={paleta.textoMedio}
-            style={{ marginTop: 14, borderWidth: 1, borderColor: paleta.borde, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: paleta.texto }}
-          />
-          {aviso ? (
-            <Text accessibilityLiveRegion="polite" style={{ color: paleta.textoMedio, fontSize: 13.5, lineHeight: 19, marginTop: 10 }}>
-              {aviso}
-            </Text>
-          ) : null}
-          <View style={{ gap: 10, marginTop: 14 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8, marginTop: 10 }}>
+            <TextInput
+              accessibilityLabel="Mi nombre"
+              value={valor}
+              onChangeText={(texto) => {
+                setValor(texto.slice(0, LARGO_MAXIMO));
+                setAviso("");
+              }}
+              maxLength={LARGO_MAXIMO}
+              autoCapitalize="words"
+              autoCorrect={false}
+              placeholder="Cómo quieres que te vean"
+              placeholderTextColor={paleta.textoMedio}
+              style={{ flex: 1, minWidth: 0, borderWidth: 1, borderColor: paleta.borde, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15, color: paleta.texto }}
+            />
             <Pressable
               accessibilityRole="button"
               disabled={ocupado || sinCambios || !limpio}
               onPress={() => void guardar(limpio)}
-              style={{ borderRadius: 14, paddingVertical: 14, alignItems: "center", backgroundColor: azul, opacity: ocupado || sinCambios || !limpio ? 0.45 : 1 }}
+              style={{ borderRadius: 12, flexShrink: 0, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", backgroundColor: azul, opacity: ocupado || sinCambios || !limpio ? 0.45 : 1 }}
             >
-              <Text style={{ color: paleta.sobreDorado, fontSize: 15, fontWeight: "800" }}>{ocupado ? "Guardando…" : "Guardar mi nombre"}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={{ color: paleta.sobreDorado, fontSize: 14, fontWeight: "800" }}>{ocupado ? "…" : "Guardar"}</Text>
             </Pressable>
-            {guardado ? (
-              <Pressable
-                accessibilityRole="button"
-                disabled={ocupado}
-                onPress={() => void guardar("")}
-                style={{ borderRadius: 14, paddingVertical: 14, alignItems: "center", borderWidth: 1.5, borderColor: azul, opacity: ocupado ? 0.45 : 1 }}
-              >
-                <Text style={{ color: azul, fontSize: 15, fontWeight: "800" }}>Quitar mi nombre</Text>
-              </Pressable>
-            ) : null}
           </View>
+          {aviso ? (
+            <Text accessibilityLiveRegion="polite" style={{ color: paleta.textoMedio, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
+              {aviso}
+            </Text>
+          ) : null}
+          {guardado ? (
+            <Pressable accessibilityRole="button" disabled={ocupado} onPress={() => void guardar("")} style={{ alignSelf: "flex-start", opacity: ocupado ? 0.45 : 1, paddingTop: 8 }}>
+              <Text maxFontSizeMultiplier={1.15} style={{ color: azul, fontSize: 13.5, fontWeight: "800" }}>Quitar mi nombre</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </View>
