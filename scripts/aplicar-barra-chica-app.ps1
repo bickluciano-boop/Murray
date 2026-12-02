@@ -1,6 +1,6 @@
 ﻿# aplicar-barra-chica-app.ps1 - App (PROXIMA build, Android e iPhone). Luciano (02/12/2026, viendo la 220): "el SOS es mas grande y mas grotesco; unificar para que todas se vean iguales; cuanto mas chico y menos cargado, mejor".
 # Barra de abajo: botones un poco mas bajos y con letra que no crece con la fuente aumentada; el SOS pasa de rojo macizo a un boton suave (fondo claro, borde y letra rojos) del mismo tamano que los otros. Perfil: "Camara" y "Galeria" mas chicos y en la misma fila, y "Asi te ven" mas corto.
-# Reemplaza src\FotoPerfil.tsx y src\MiNombre.tsx y cambia unas lineas de src\SosBlock.tsx y src\GruposConfiguracion.tsx. Requiere aplicar-perfil-limpio-app.ps1. Respaldo .bak-barra. Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
+# Reemplaza src\FotoPerfil.tsx y src\MiNombre.tsx y cambia unas lineas de src\SosBlock.tsx y src\GruposConfiguracion.tsx. Requiere aplicar-perfil-limpio-app.ps1. Respaldo .bak-barrachica. Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
 $ErrorActionPreference = "Continue"
 function Ok($t)  { Write-Host ("OK    " + $t) -ForegroundColor Green }
 function Mal($t) { Write-Host ("MAL   " + $t) -ForegroundColor Red }
@@ -80,14 +80,14 @@ foreach ($d in $descargas) {
 $tocados = @($archivos.Keys) + @($descargas | ForEach-Object { $_[1] })
 foreach ($t in $tocados) {
     $ruta = Join-Path $raiz $t
-    if (Test-Path ($ruta + ".bak-barra")) { Mal ("Ya existe " + $t + ".bak-barra. No toco nada."); foreach ($x in $descargas) { $y = (Join-Path $raiz $x[1]) + ".descarga"; if (Test-Path $y) { Remove-Item -LiteralPath $y -Force } }; return }
+    if (Test-Path ($ruta + ".bak-barrachica")) { Mal ("Ya existe " + $t + ".bak-barrachica. No toco nada."); foreach ($x in $descargas) { $y = (Join-Path $raiz $x[1]) + ".descarga"; if (Test-Path $y) { Remove-Item -LiteralPath $y -Force } }; return }
 }
 $respaldados = @()
 foreach ($t in $tocados) {
     $ruta = Join-Path $raiz $t
-    if (Test-Path $ruta) { Copy-Item -LiteralPath $ruta -Destination ($ruta + ".bak-barra"); $respaldados += $t }
+    if (Test-Path $ruta) { Copy-Item -LiteralPath $ruta -Destination ($ruta + ".bak-barrachica"); $respaldados += $t }
 }
-Ok ("Respaldos creados (.bak-barra): " + ($respaldados -join ", "))
+Ok ("Respaldos creados (.bak-barrachica): " + ($respaldados -join ", "))
 
 # --- Aplicar ---
 $esperado = @{}
@@ -120,7 +120,7 @@ if (-not $todoBien) {
     Mal "Algo no salio bien. Restauro todo desde los respaldos."
     foreach ($t in $tocados) {
         $ruta = Join-Path $raiz $t
-        if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-barra") -Destination $ruta -Force }
+        if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-barrachica") -Destination $ruta -Force }
         elseif (Test-Path $ruta) { Remove-Item -LiteralPath $ruta -Force }
     }
     Mal "Restaurado. Mandame esta pantalla."
@@ -131,7 +131,7 @@ Ok "Archivos listos. Reviso que la app compile (puede tardar un minuto)..."
 & npx.cmd tsc --noEmit
 if ($LASTEXITCODE -ne 0) {
     Mal "La revision de tipos encontro errores (arriba). Dejo todo como estaba."
-    foreach ($t in $tocados) { $ruta = Join-Path $raiz $t; if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-barra") -Destination $ruta -Force } }
+    foreach ($t in $tocados) { $ruta = Join-Path $raiz $t; if ($respaldados -contains $t) { Copy-Item -LiteralPath ($ruta + ".bak-barrachica") -Destination $ruta -Force } }
     Mal "Restaurado. Mandame esta pantalla."
     return
 }

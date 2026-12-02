@@ -18,10 +18,10 @@ descargas = "$descargas = @(\n" + ',\n'.join(("    ," if len(nuevos) == 1 else "
 cambios = "$cambios = @(\n" + ',\n'.join(("    ," if len(filas) == 1 else "    ") + "@(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in filas) + "\n)\n"
 cabeza = '''# aplicar-barra-chica-app.ps1 - App (PROXIMA build, Android e iPhone). Luciano (02/12/2026, viendo la 220): "el SOS es mas grande y mas grotesco; unificar para que todas se vean iguales; cuanto mas chico y menos cargado, mejor".
 # Barra de abajo: botones un poco mas bajos y con letra que no crece con la fuente aumentada; el SOS pasa de rojo macizo a un boton suave (fondo claro, borde y letra rojos) del mismo tamano que los otros. Perfil: "Camara" y "Galeria" mas chicos y en la misma fila, y "Asi te ven" mas corto.
-# Reemplaza src\\FotoPerfil.tsx y src\\MiNombre.tsx y cambia unas lineas de src\\SosBlock.tsx y src\\GruposConfiguracion.tsx. Requiere aplicar-perfil-limpio-app.ps1. Respaldo .bak-barra. Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
+# Reemplaza src\\FotoPerfil.tsx y src\\MiNombre.tsx y cambia unas lineas de src\\SosBlock.tsx y src\\GruposConfiguracion.tsx. Requiere aplicar-perfil-limpio-app.ps1. Respaldo .bak-barrachica. Va en la carpeta de la APP (la que tiene app.json). Si la revision de tipos falla, deja todo como estaba.
 '''
 i0 = base.index('$ErrorActionPreference'); j0 = base.index('Ok "Carpeta correcta"')
-cola = base[base.index('$descargas = @()'):].replace('$descargas = @()\n', descargas, 1).replace('.bak-version', '.bak-barra')
+cola = base[base.index('$descargas = @()'):].replace('$descargas = @()\n', descargas, 1).replace('.bak-version', '.bak-barrachica')
 guardas = '''Ok "Carpeta correcta"
 foreach ($f in @("src\\FotoPerfil.tsx", "src\\MiNombre.tsx", "src\\SosBlock.tsx", "src\\GruposConfiguracion.tsx")) { if (-not (Test-Path (Join-Path $raiz $f))) { Mal ("No encuentro " + $f + " en esta carpeta."); return } }
 if ((Contar (Leer (Join-Path $raiz "src\\SosBlock.tsx")).texto 'cuadradoRelleno') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }
