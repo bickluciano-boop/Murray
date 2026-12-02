@@ -79,7 +79,7 @@ export function MiNombre({ paleta, noche }: { paleta: PaletaIdentidad; noche: bo
           Mi nombre
         </Text>
         <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={{ color: paleta.textoMedio, flexShrink: 1, fontSize: 12.5 }}>
-          Así te ven en el mapa y las listas
+          Así te ven
         </Text>
       </View>
       {cargando ? (

@@ -167,18 +167,18 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
       disabled={opciones.deshabilitado === true}
       onPress={onPress}
       style={{
-        minHeight: 38,
-        borderRadius: 19,
+        minHeight: 34,
+        borderRadius: 17,
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: 14,
+        paddingHorizontal: 12,
         backgroundColor: opciones.principal ? paleta.doradoRelleno : "transparent",
         borderWidth: opciones.principal ? 0 : 1.5,
         borderColor: azul,
         opacity: opciones.deshabilitado ? 0.45 : 1,
       }}
     >
-      <Text maxFontSizeMultiplier={1.15} style={{ color: opciones.principal ? paleta.sobreDorado : azul, fontSize: 14, fontWeight: "800" }}>{texto}</Text>
+      <Text maxFontSizeMultiplier={1} style={{ color: opciones.principal ? paleta.sobreDorado : azul, fontSize: 13, fontWeight: "800" }}>{texto}</Text>
     </Pressable>
   );
 
@@ -186,14 +186,14 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
   const sinFoto = !mostrada || (fotoRota && !nuevaUri);
 
   const avatar = cargando ? (
-    <View style={{ width: 84, height: 84, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: 72, height: 72, alignItems: "center", justifyContent: "center" }}>
       <ActivityIndicator color={azul} />
     </View>
   ) : !sinFoto ? (
-    <Image onError={() => setFotoRota(true)} source={{ uri: mostrada ?? "" }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: DORADO }} />
+    <Image onError={() => setFotoRota(true)} source={{ uri: mostrada ?? "" }} resizeMode="cover" style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: DORADO }} />
   ) : (
-    <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: azulSuave, borderWidth: 2, borderStyle: "dashed", borderColor: DORADO, alignItems: "center", justifyContent: "center" }}>
-      <Icono nombre="persona" color={azul} tam={40} />
+    <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: azulSuave, borderWidth: 2, borderStyle: "dashed", borderColor: DORADO, alignItems: "center", justifyContent: "center" }}>
+      <Icono nombre="persona" color={azul} tam={34} />
     </View>
   );
 
@@ -212,14 +212,14 @@ export function FotoPerfil({ paleta, noche }: { paleta: PaletaIdentidad; noche: 
           </View>
         </View>
       ) : (
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 14 }}>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
           {avatar}
           <View style={{ flex: 1, gap: 6 }}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ color: paleta.texto, fontSize: 16, fontWeight: "800" }}>
               Mi foto de perfil
             </Text>
             <Text maxFontSizeMultiplier={1.15} style={{ color: paleta.textoMedio, fontSize: 12.5, lineHeight: 17 }}>
-              La ve tu círculo en el mapa y las listas.
+              La ve tu círculo.
             </Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {nuevaUri ? (
