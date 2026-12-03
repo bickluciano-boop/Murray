@@ -74,19 +74,14 @@ export function MiNombre({ paleta, noche }: { paleta: PaletaIdentidad; noche: bo
 
   return (
     <View style={{ backgroundColor: paleta.superficie, borderRadius: 16, borderWidth: 1, borderColor: paleta.borde, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ color: paleta.texto, fontSize: 16, fontWeight: "800" }}>
-          Mi nombre
-        </Text>
-        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={{ color: paleta.textoMedio, flexShrink: 1, fontSize: 12.5 }}>
-          Así te ven
-        </Text>
-      </View>
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ color: paleta.texto, fontSize: 16, fontWeight: "800" }}>
+        Mi nombre
+      </Text>
       {cargando ? (
         <ActivityIndicator color={azul} style={{ marginTop: 10 }} />
       ) : (
         <>
-          <View style={{ alignItems: "center", flexDirection: "row", gap: 8, marginTop: 10 }}>
+          <View style={{ alignItems: "center", flexDirection: "row", gap: 8, marginTop: 8 }}>
             <TextInput
               accessibilityLabel="Mi nombre"
               value={valor}
@@ -99,16 +94,19 @@ export function MiNombre({ paleta, noche }: { paleta: PaletaIdentidad; noche: bo
               autoCorrect={false}
               placeholder="Cómo quieres que te vean"
               placeholderTextColor={paleta.textoMedio}
-              style={{ flex: 1, minWidth: 0, borderWidth: 1, borderColor: paleta.borde, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15, color: paleta.texto }}
+              maxFontSizeMultiplier={1}
+              style={{ flex: 1, minWidth: 0, borderWidth: 1, borderColor: paleta.borde, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14, color: paleta.texto }}
             />
-            <Pressable
-              accessibilityRole="button"
-              disabled={ocupado || sinCambios || !limpio}
-              onPress={() => void guardar(limpio)}
-              style={{ borderRadius: 12, flexShrink: 0, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", backgroundColor: azul, opacity: ocupado || sinCambios || !limpio ? 0.45 : 1 }}
-            >
-              <Text maxFontSizeMultiplier={1.15} style={{ color: paleta.sobreDorado, fontSize: 14, fontWeight: "800" }}>{ocupado ? "…" : "Guardar"}</Text>
-            </Pressable>
+            {ocupado || (!sinCambios && limpio) ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={ocupado}
+                onPress={() => void guardar(limpio)}
+                style={{ borderRadius: 12, flexShrink: 0, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center", backgroundColor: azul, opacity: ocupado ? 0.45 : 1 }}
+              >
+                <Text maxFontSizeMultiplier={1} style={{ color: paleta.sobreDorado, fontSize: 14, fontWeight: "800" }}>{ocupado ? "…" : "Guardar"}</Text>
+              </Pressable>
+            ) : null}
           </View>
           {aviso ? (
             <Text accessibilityLiveRegion="polite" style={{ color: paleta.textoMedio, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
