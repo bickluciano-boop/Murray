@@ -2414,3 +2414,9 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Pendiente de Luciano: si quiere el ZIP con 16.4.47 (no respondio).
 - (05/12/2026) Luciano confirma ("listo") que el APK de la 221 quedo subido al panel (le salio "LISTO: el link para pasarle a tu familia..."). Pendiente de la revision de la 221: "Verificar mi identidad" y que "Atras" vuelva a Perfil. Siguiente build: 222 (con "Mi nombre" sin texto cortado y privacidad oculta); iPhone espera.
 - (05/12/2026) Luciano dice que ya probo las cosas de la revision de la 221 (no detallo el punto de Verificar identidad; se da por revisado). Siguiente decision: build iPhone (incluye todo lo aplicado, tambien "Mi nombre" y privacidad) y/o Android 222; creditos EAS 97 %.
+
+## 07/12/2026 - Segunda comparacion real vs sombra del perfil (recordatorio pedido el 30/11)
+- Consulta de solo lectura en D1 `ojo-guard-ms` (tabla `perfil_sombra`, agrupada por real/sombra/motivo). Resultado: 17 avisos en total (el 30/11 eran 13, o sea 4 nuevos).
+- COINCIDEN (real avisa = sombra avisa): 10 (habitual_fuera_de_horario 3, sin_perfil_fiable 3, lugar_desconocido 2, lugar_nuevo 1, lugar_ocasional 1). El 30/11 eran 8 de 13.
+- DIFIEREN: 7. Real avisa / perfil espera: 6 (hueco_habitual 5, lugar_diario 1). Real espera / perfil avisa: 1 (habitual_fuera_de_horario). El 30/11 eran 5 de 13 (hueco_habitual 3, lugar_diario 1, y el de real espera/perfil avisa 1).
+- Cambio en la semana: +4 avisos; 2 coinciden y 2 son `hueco_habitual` (real avisa, perfil espera), el motivo que mas pesa en las diferencias (5 de 7). Lectura: el patron se repite, el perfil esperaria en ~35 % de los avisos reales (6 de 17), casi siempre por `hueco_habitual`; la muestra sigue siendo chica, NO se decidio nada ni se cambio el servidor. Siguiente chequeo sugerido: cuando haya ~30 avisos o dentro de 2 semanas; antes de actuar mirar cada caso de `hueco_habitual` (¿era una falsa alarma o un aviso valido?).
