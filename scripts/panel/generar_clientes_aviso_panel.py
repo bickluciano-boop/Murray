@@ -13,6 +13,9 @@ nuevo = '''  if (!sesion || sesion.method === "emergency") {
   }'''
 filas = [('src\\index.ts', 'cartel de /clientes con la causa', viejo, nuevo)]
 cambios = "$cambios = @(\n" + ',\n'.join("    @(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in filas) + "\n)\n"
+if len(filas) == 1:
+    cambios = cambios.replace("$cambios = @(\n    @(", "$cambios = @(\n    ,@(", 1)  # una sola fila: la coma evita que PowerShell aplane la lista
+assert len(filas) > 1 or ",@(" in cambios
 cabeza = '''# aplicar-clientes-aviso-panel.ps1 - Ojo Guard MS: si /clientes no te deja entrar, el cartel dice la causa (cookie ausente / sesion vencida / emergencia). No cambia nada mas.
 # Cambia SOLO src\\index.ts (respaldo .bak-11dic2026-clientes2). Va en la carpeta del PANEL (la que tiene wrangler.toml). Requiere aplicar-clientes-panel.ps1. Al final publica el panel solo.
 '''

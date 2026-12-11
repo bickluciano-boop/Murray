@@ -27,7 +27,7 @@ $indice = (Leer (Join-Path $raiz "src\index.ts")).texto
 if ((Contar $indice 'function clientesPagina') -eq 0) { Mal "Falta aplicar primero aplicar-clientes-panel.ps1. No toco nada."; return }
 if ((Contar $indice 'la sesion es de emergencia') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
 $cambios = @(
-    @('src\index.ts', 'cartel de /clientes con la causa', '  if (!sesion || sesion.method === "emergency") return new Response("Entra primero al panel con tu cuenta y despues abri esta pagina de nuevo.", { status: 401, headers: texto });', '  if (!sesion || sesion.method === "emergency") {
+    ,@('src\index.ts', 'cartel de /clientes con la causa', '  if (!sesion || sesion.method === "emergency") return new Response("Entra primero al panel con tu cuenta y despues abri esta pagina de nuevo.", { status: 401, headers: texto });', '  if (!sesion || sesion.method === "emergency") {
     const conCookie = /(^|;\s*)ojo_ms=/.test(request.headers.get("cookie") ?? "");
     const causa = !conCookie ? "el navegador no mando la sesion (cookie ausente)" : !sesion ? "la sesion no es valida o vencio" : "la sesion es de emergencia";
     return new Response("Entra primero al panel con tu cuenta y despues abri esta pagina de nuevo.\n\nDiagnostico: " + causa + ".", { status: 401, headers: texto });
