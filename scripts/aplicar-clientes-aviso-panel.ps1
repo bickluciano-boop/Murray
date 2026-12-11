@@ -25,7 +25,7 @@ Ok "Carpeta correcta"
 if (-not (Test-Path (Join-Path $raiz "src\index.ts"))) { Mal "No encuentro src\index.ts en esta carpeta."; return }
 $indice = (Leer (Join-Path $raiz "src\index.ts")).texto
 if ((Contar $indice 'function clientesPagina') -eq 0) { Mal "Falta aplicar primero aplicar-clientes-panel.ps1. No toco nada."; return }
-if ((Contar $indice 'Diagnostico: ') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
+if ((Contar $indice 'la sesion es de emergencia') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
 $cambios = @(
     @('src\index.ts', 'cartel de /clientes con la causa', '  if (!sesion || sesion.method === "emergency") return new Response("Entra primero al panel con tu cuenta y despues abri esta pagina de nuevo.", { status: 401, headers: texto });', '  if (!sesion || sesion.method === "emergency") {
     const conCookie = /(^|;\s*)ojo_ms=/.test(request.headers.get("cookie") ?? "");

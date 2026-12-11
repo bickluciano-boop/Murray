@@ -23,7 +23,7 @@ Ok "Carpeta correcta"
 if (-not (Test-Path (Join-Path $raiz "src\\index.ts"))) { Mal "No encuentro src\\index.ts en esta carpeta."; return }
 $indice = (Leer (Join-Path $raiz "src\\index.ts")).texto
 if ((Contar $indice 'function clientesPagina') -eq 0) { Mal "Falta aplicar primero aplicar-clientes-panel.ps1. No toco nada."; return }
-if ((Contar $indice 'Diagnostico: ') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
+if ((Contar $indice 'la sesion es de emergencia') -ne 0) { Avi "Esto ya estaba aplicado. No toco nada."; return }
 '''
 cola = tpl[tpl.index('$descargas = @()'):].replace('.bak-bajar', SUF)
 cola = re.sub(r'Ok "LISTO: ojoguard.app/bajar ya funciona."\n', 'Ok "LISTO: abri https://ojoguard.app/clientes y mandame lo que dice el cartel."\n', cola)
