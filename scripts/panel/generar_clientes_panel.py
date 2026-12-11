@@ -95,8 +95,8 @@ cambio('contadores y pagina de clientes',
  'async function apkDescarga(request: Request, env: Env) {',
  FUNCIONES + 'async function apkDescarga(request: Request, env: Env) {')
 cambio('contar entradas a /descargar',
- 'if (route === "GET /descargar") return apkPagina(env);',
- 'if (route === "GET /descargar") { await clientesContar(request, env, "visita_descargar"); return apkPagina(env); }')
+ 'if (route === "GET /descargar") return apkPagina(env, request);',
+ 'if (route === "GET /descargar") { await clientesContar(request, env, "visita_descargar"); return apkPagina(env, request); }')
 cambio('contar descargas del APK',
  'if (route === "GET /descargar/ojo-guard.apk" || route === "HEAD /descargar/ojo-guard.apk") return apkDescarga(request, env);',
  'if (route === "GET /descargar/ojo-guard.apk" || route === "HEAD /descargar/ojo-guard.apk") {\n        if (request.method === "GET") await clientesContar(request, env, "apk_descarga");\n        return apkDescarga(request, env);\n      }')

@@ -111,7 +111,7 @@ async function clientesPagina(request: Request, env: Env) {
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
 }
 async function apkDescarga(request: Request, env: Env) {'),
-    @('src\index.ts', 'contar entradas a /descargar', 'if (route === "GET /descargar") return apkPagina(env);', 'if (route === "GET /descargar") { await clientesContar(request, env, "visita_descargar"); return apkPagina(env); }'),
+    @('src\index.ts', 'contar entradas a /descargar', 'if (route === "GET /descargar") return apkPagina(env, request);', 'if (route === "GET /descargar") { await clientesContar(request, env, "visita_descargar"); return apkPagina(env, request); }'),
     @('src\index.ts', 'contar descargas del APK', 'if (route === "GET /descargar/ojo-guard.apk" || route === "HEAD /descargar/ojo-guard.apk") return apkDescarga(request, env);', 'if (route === "GET /descargar/ojo-guard.apk" || route === "HEAD /descargar/ojo-guard.apk") {
         if (request.method === "GET") await clientesContar(request, env, "apk_descarga");
         return apkDescarga(request, env);
