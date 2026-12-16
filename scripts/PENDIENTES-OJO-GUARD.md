@@ -2553,3 +2553,6 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Prueba en el 13 Pro (build 84): al volver de Perfil a Inicio sale primero la pantalla "Entra a tu cuenta", despues el mapa y a los ~5 s otra carga con "Cargando". Despues queda estable (un minuto sin recargar).
 - Causa probable (NO confirmada en el telefono): el Inicio escondido usaba display none; en iPhone la ventana web sin pantalla puede ser soltada de memoria por iOS; al volver se recarga con el enlace de un solo uso ya gastado y la app la carga de nuevo (onContentProcessDidTerminate).
 - Arreglo preparado: scripts/app/generar_mapa_lote1e_app.py -> aplicar-mapa-lote1e-app.ps1. Solo App.tsx: el Inicio escondido queda del mismo tamano, opacity 0, sin toques, oculto para VoiceOver. Requiere lote 1b de la app. Probado por simulacion (1 ancla, LF y CRLF, sintaxis TS sin errores, control negativo). NO aplicado ni construido: espera OK de Luciano y otra build.
+
+## Panel lote 1d APLICADO (16/12/2026)
+- Worker 51472d02-5592-4256-ac26-8dcf74c4a0f7. Backup .bak-16dic2026-lote1d en src\panel-explanations.css (30029 bytes). Pendiente: Luciano confirma en el telefono que Capas sale una sola vez (puede hacer falta cerrar y abrir el mapa por la cache).
