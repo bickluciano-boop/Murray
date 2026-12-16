@@ -2565,3 +2565,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## Panel lote 1f APLICADO (16/12/2026)
 - Worker 93278ac0-762c-4223-a117-7a176960df6a. Backup .bak-16dic2026-lote1f en src\panel-explanations.css (30685 bytes). Pendiente: Luciano confirma en el telefono (cerrar la app del todo y abrir) que los 3 iconos salen sin nombre.
+
+## Panel lote 1g preparado (16/12/2026): botones de los cuadros del mapa siempre a la vista
+- Luciano (captura del 13 Pro, 17:26): en "Invitar a alguien" el cuadro es mas alto que la pantalla; la unica X visible es la de la APP (arriba a la izquierda, "Volver a la pantalla de guardia") y lleva al protector con el teclado numerico. Es por diseno (X = bloquear), pero confunde: el Cancelar del cuadro estaba abajo, fuera de la vista.
+- `scripts/panel/generar_mapa_lote1g_panel.py` -> `aplicar-mapa-lote1g-panel.ps1` (solo src\panel-explanations.css; `.ogm-dlg-botones` sticky bottom -22px con fondo; requiere lote 1f; respaldo .bak-16dic2026-lote1g). Probado en Chromium: Cancelar visible arriba y abajo del scroll. NO aplicado: espera OK.
+- Pendiente de decidir con Luciano: si la X de la app, con un cuadro abierto, deberia cerrar el cuadro en vez de bloquear (necesita build). Tambien pendiente el lote 1e de la app (mapa escondido sin display none) y "El mapa esta tardando en abrir".
