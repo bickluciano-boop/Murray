@@ -2556,3 +2556,9 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## Panel lote 1d APLICADO (16/12/2026)
 - Worker 51472d02-5592-4256-ac26-8dcf74c4a0f7. Backup .bak-16dic2026-lote1d en src\panel-explanations.css (30029 bytes). Pendiente: Luciano confirma en el telefono que Capas sale una sola vez (puede hacer falta cerrar y abrir el mapa por la cache).
+
+## Prueba del 16/12 17:00-17:15 en el 13 Pro (build 84) y panel lote 1f preparado
+- Panel lote 1d APLICADO: "Capas" sale una sola vez (foto tras cerrar y abrir la app).
+- Fotos 17:00-17:02: a veces el mapa mostraba el diseno VIEJO (sin nombres, caja Mapa/Satelite) y a veces el nuevo. Descartado: cache HTTP (mapa-v1.js, mapa-v1.css y la pagina salen con no-store en ojoguard.app y ms.ojoguard.app; 3 pedidos iguales, 72330 bytes). Descartado: diseno que cambia con la tarjeta (tras cerrar la app del todo, con lista y con tarjeta abierta sale el nuevo). Explicacion que encaja (no confirmada del todo): una ventana del mapa que quedaba viva desde antes (lote 1b la mantiene armada) seguia con la pagina vieja hasta recargarse.
+- Tambien se vio en esas fotos (17:00-17:01) el aviso "El mapa esta tardando en abrir / Reintentar" con el mapa visible: causa NO confirmada (ligado a recargas al volver de Perfil; lote 1e de la app preparado, sin aplicar).
+- Pedido de Luciano: SOLO iconos en la columna de la derecha (sin nombres). Preparado `scripts/panel/generar_mapa_lote1f_panel.py` -> `aplicar-mapa-lote1f-panel.ps1` (solo src\panel-explanations.css, ancla = linea del lote 1d, respaldo .bak-16dic2026-lote1f). Probado en Chromium con el CSS real: 3 botones visibles, 34x34, sin ::after, un solo Capas. NO aplicado: espera OK de Luciano.
