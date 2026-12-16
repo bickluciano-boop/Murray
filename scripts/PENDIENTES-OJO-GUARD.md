@@ -2581,3 +2581,10 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## Panel lote 1h APLICADO (16/12/2026)
 - Worker f56a52c4-bfb0-4330-bb8c-34daf4352e22. Backup .bak-16dic2026-lote1h en src\panel-explanations.css (31364 bytes). Pendiente: Luciano confirma en el telefono (cerrar la app del todo y abrir) que al cargar ya no se ve el cuadro Mapa/Satelite con texto.
+
+## 16/12/2026 tarde: build 84 descartada, se vuelve a la base de la 83
+- `wrangler tail` con la build 84 (13 Pro): el mapa se recarga solo cada 8-28 s (5 `panel-handoff` en 70 s, deberia ser 1 cada 20 min) y entre medio se cargan 3 veces la pagina del panel sin `?app=mapa` ("Entra a tu cuenta" / "Mis Equipos"). Sin saber aun la causa exacta (sospecha: el Inicio escondido con `display:none` de App.tsx, lote 1b app, o el cierre de la ventana del mapa por iOS; en Android ya hubo un caso parecido de recarga cada ~15 s).
+- Luciano instalo la build 83 desde TestFlight con el panel de hoy (Worker f56a52c4) y confirmo: "la 83 funciona ok" (Perfil -> Inicio directo, 3 iconos bien). Es decir: el panel de hoy NO es la causa; la causa esta en el lote 1b de la app (build 84).
+- Pedido de Luciano partiendo de la 83: (1) sacar el cartel "Abriendo Ojo Guard" al cargar el mapa; (2) al cerrar "Invitar a alguien" con la X de la app no debe pedir el teclado numerico: la clave solo al abrir la app, nunca mientras la usa. Despues los demas cambios de a uno.
+- (1) es del panel (cortina `html.abriendo body::after` de "panel sin saltos"): `aplicar-mapa-lote1i-panel.ps1` (generador `scripts/panel/generar_mapa_lote1i_panel.py`, respaldo `.bak-16dic2026-lote1i`, solo `src\panel-explanations.css`, requiere lote 1h): dentro de la app la cortina queda sin texto y con el mismo fondo; compu y boton "Panel" igual que antes. Probado en Chromium (con y sin app-mapa, tema claro) y simulacion de anclas LF/CRLF. Sin build.
+- (2) es de la app (App.tsx): necesita build. Antes hay que volver el codigo de la app a la 83 (los 4 respaldos `.bak-16dic2026-lote1b`) y re-aplicar solo lo que no rompe; pendiente de decidir con Luciano.
