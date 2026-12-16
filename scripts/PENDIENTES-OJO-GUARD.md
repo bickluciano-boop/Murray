@@ -2573,3 +2573,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ## Panel lote 1g APLICADO (16/12/2026)
 - Worker b037101a-6a07-4209-a654-4a631fafb50f. Backup .bak-16dic2026-lote1g en src\panel-explanations.css (31071 bytes). Pendiente: Luciano confirma en el telefono (cerrar la app del todo y abrir) que en "Invitar a alguien" el Cancelar queda a la vista.
+
+## Panel lote 1h preparado (16/12/2026): sin el cuadro suelto Mapa/Satelite mientras carga
+- Fotos del 13 Pro 17:36:07 y 17:36:25 ("carga y despues muestra esta"): al abrir se ve unos segundos el cuadro suelto "Mapa / Satelite" con texto y despues el mapa lo pasa a la columna de iconos (3 iconos). No es CSS viejo: es el orden de carga (el paso a la columna ocurre al crear el mapa de Google). Pudo ser tambien lo de las fotos 17:00-17:02.
+- `scripts/panel/generar_mapa_lote1h_panel.py` -> `aplicar-mapa-lote1h-panel.ps1` (solo src\panel-explanations.css): `html.app-mapa #og-mapa > .ogm-capas, html.app-mapa #og-mapa :not(.ogm-ctrl) > .ogm-capas { display: none; }`. Mi primera version (solo `:not(.ogm-ctrl) > .ogm-capas`) NO funcionaba cuando la caja es hija directa de #og-mapa; corregida y probada en Chromium (suelto directo: oculto; suelto envuelto: oculto; movido a la columna: visible). Requiere lote 1g. NO aplicado.
+- Nueva observacion de Luciano (17:37): la pestana "Mis Equipos" de la barra interna del mapa muestra la consola del panel con cabecera que no corresponde en la app (logo Ojo Guard, boton OG, Modo noche, Cerrar acceso, correo de la cuenta, "1 equipo vinculado", Actualizar). Va al lote 2 (pantallas de cliente). Falta ver el HTML/CSS de esa vista.
