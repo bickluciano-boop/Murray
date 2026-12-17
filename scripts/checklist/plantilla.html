@@ -1,0 +1,181 @@
+<title>Cambios de Ojo Guard</title>
+<meta name="claude:search" content="Lista para tildar con los cambios de la prueba del 16 de diciembre de la app Ojo Guard. Está dividida en hecho y probado, hecho sin probar, a medias y pendiente. Cada cambio tiene una casilla que se guarda para la próxima vez que se abra. Sirve como checklist de proyecto desde el celular.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Plan: marfil y azul noche con un dorado apagado para lo que falta; pestañas de estado por color y por palabra.
+   Tipografía: Bricolage Grotesque para títulos, Hanken Grotesk para el texto. Una sola columna, pensada para leer en el celular. */
+:root {
+  --bg: #F6F2E9; --surface: #FFFDF8; --fg: #1B2036; --muted: #5C6074; --line: #E2DBCB;
+  --gold: #9A7424; --gold-bg: #F3E7C6;
+  --ok: #2F6B4F; --ok-bg: #DCEBE2;
+  --test: #2F5C8A; --test-bg: #DDE8F3;
+  --half: #8A5A1E; --half-bg: #F4E3CC;
+  --todo: #5C6074; --todo-bg: #E9E6DE;
+  --tick: #1B2036;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12162A; --surface: #1A2038; --fg: #F1ECDF; --muted: #A5A9BD; --line: #2B3250;
+  --gold: #E3B95A; --gold-bg: #3A3220;
+  --ok: #7FD1A4; --ok-bg: #1F3A2D;
+  --test: #8FB8E8; --test-bg: #1E3150;
+  --half: #E8B572; --half-bg: #3F2F1A;
+  --todo: #A5A9BD; --todo-bg: #262C47;
+  --tick: #E3B95A; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12162A; --surface: #1A2038; --fg: #F1ECDF; --muted: #A5A9BD; --line: #2B3250;
+  --gold: #E3B95A; --gold-bg: #3A3220;
+  --ok: #7FD1A4; --ok-bg: #1F3A2D;
+  --test: #8FB8E8; --test-bg: #1E3150;
+  --half: #E8B572; --half-bg: #3F2F1A;
+  --todo: #A5A9BD; --todo-bg: #262C47;
+  --tick: #E3B95A; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.7rem, 6vw, 2.3rem); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 6px 0 0; max-width: 56ch; }
+.resumen { display: flex; flex-direction: column; gap: 10px; }
+.barra { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.barra > i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .25s ease; }
+.cuenta { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cuenta span { color: var(--muted); font-weight: 500; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: .8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.leyenda { color: var(--muted); font-size: .9rem; margin: 0; }
+section.bloque { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+section.bloque > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 56px; }
+section.bloque > summary::-webkit-details-marker { display: none; }
+.tag { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
+.t-probado .tag, .chip.t-probado { background: var(--ok-bg); color: var(--ok); }
+.t-sin_probar .tag, .chip.t-sin_probar { background: var(--test-bg); color: var(--test); }
+.t-medias .tag, .chip.t-medias { background: var(--half-bg); color: var(--half); }
+.t-pendiente .tag, .chip.t-pendiente { background: var(--todo-bg); color: var(--todo); }
+.bloque h2 { font-family: var(--font-display); font-size: 1.1rem; margin: 0; flex: 1; min-width: 0; }
+.bloque .n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .9rem; }
+.bloque .flecha { width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; margin-right: 4px; }
+.bloque[open] .flecha { transform: rotate(-135deg); }
+.explica { padding: 0 16px 8px; margin: 0; color: var(--muted); font-size: .9rem; }
+.grupo { padding: 6px 0 4px; }
+.grupo h3 { margin: 0; padding: 10px 16px 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+.fila { display: flex; gap: 12px; align-items: flex-start; padding: 10px 16px; min-height: 48px; cursor: pointer; border-top: 1px solid var(--line); }
+.grupo h3 + .fila { border-top: 0; }
+.fila input { appearance: none; -webkit-appearance: none; flex: none; width: 24px; height: 24px; margin: 1px 0 0; border: 2px solid var(--muted); border-radius: 7px; background: transparent; display: grid; place-content: center; cursor: pointer; }
+.fila input::after { content: ""; width: 12px; height: 7px; border-left: 3px solid var(--bg); border-bottom: 3px solid var(--bg); transform: rotate(-45deg) translate(1px, -1px); opacity: 0; }
+.fila input:checked { background: var(--tick); border-color: var(--tick); }
+.fila input:checked::after { opacity: 1; }
+.fila input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.fila .txt { min-width: 0; overflow-wrap: anywhere; }
+.fila.hecho .txt { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.estado { color: var(--muted); font-size: .85rem; min-height: 1.2em; }
+@media (prefers-reduced-motion: reduce) { .barra > i, .bloque .flecha { transition: none; } }
+</style>
+<main>
+  <header>
+    <h1>Cambios de Ojo Guard</h1>
+    <p class="sub">La lista de la prueba del 16 de diciembre. Tildá cada cambio cuando lo hayas visto andando en tu iPhone, o cuando ya no haga falta.</p>
+  </header>
+  <div class="resumen" aria-live="polite">
+    <div class="cuenta"><b id="hechos">0</b> <span>tildados de</span> <b id="total">0</b></div>
+    <div class="barra" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" id="barra"><i id="relleno"></i></div>
+    <div class="chips" id="chips"></div>
+    <p class="estado" id="estado"></p>
+  </div>
+  <div id="bloques" style="display:flex;flex-direction:column;gap:14px"></div>
+  <p class="leyenda">Estado al 17 de diciembre de 2026. Lo que figura como "sin probar" sale en la build que se está sacando hoy.</p>
+</main>
+<script>
+const ITEMS = /*ITEMS*/[];
+const SECCIONES = [
+  { k: 'probado', nombre: 'Hecho y probado', corto: 'Probado', abierto: false, nota: 'Ya lo viste funcionando en tu iPhone.' },
+  { k: 'sin_probar', nombre: 'Hecho sin probar', corto: 'Sin probar', abierto: true, nota: 'Está en el código y sale en la próxima build. Falta verlo en el teléfono.' },
+  { k: 'medias', nombre: 'A medias', corto: 'A medias', abierto: true, nota: 'Una parte está hecha y otra no.' },
+  { k: 'pendiente', nombre: 'Pendiente', corto: 'Pendiente', abierto: true, nota: 'Todavía no se empezó.' },
+];
+const marcados = new Set();
+let db = null, guardable = false;
+const LS = 'og-tildes-16dic';
+try { (JSON.parse(localStorage.getItem(LS) || '[]')).forEach(i => marcados.add(i)); } catch (e) {}
+function guardarLocal() { try { localStorage.setItem(LS, JSON.stringify([...marcados])); } catch (e) {} }
+const $ = (id) => document.getElementById(id);
+const filas = {};
+function pintarBloques() {
+  const cont = $('bloques'); cont.textContent = '';
+  for (const sec of SECCIONES) {
+    const lista = ITEMS.filter(i => i.s === sec.k);
+    const det = document.createElement('section'); det.className = 'bloque t-' + sec.k;
+    const d = document.createElement('details'); d.open = sec.abierto;
+    const sm = document.createElement('summary');
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = sec.corto;
+    const h = document.createElement('h2'); h.textContent = sec.nombre;
+    const n = document.createElement('span'); n.className = 'n'; n.id = 'n-' + sec.k;
+    const fl = document.createElement('span'); fl.className = 'flecha'; fl.setAttribute('aria-hidden', 'true');
+    sm.append(tag, h, n, fl); d.append(sm);
+    const ex = document.createElement('p'); ex.className = 'explica'; ex.textContent = sec.nota; d.append(ex);
+    let grupoActual = null, cajaGrupo = null;
+    for (const it of lista) {
+      if (it.g !== grupoActual) {
+        grupoActual = it.g; cajaGrupo = document.createElement('div'); cajaGrupo.className = 'grupo';
+        const h3 = document.createElement('h3'); h3.textContent = it.g; cajaGrupo.append(h3); d.append(cajaGrupo);
+      }
+      const lab = document.createElement('label'); lab.className = 'fila';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'cb-' + it.id;
+      const tx = document.createElement('span'); tx.className = 'txt'; tx.textContent = it.t;
+      lab.append(cb, tx); cajaGrupo.append(lab);
+      filas[it.id] = { cb, lab };
+      cb.addEventListener('change', () => alternar(it.id, cb.checked));
+    }
+    det.append(d); cont.append(det);
+  }
+  refrescar();
+}
+function refrescar() {
+  for (const it of ITEMS) {
+    const f = filas[it.id]; if (!f) continue;
+    const on = marcados.has(it.id);
+    if (f.cb.checked !== on) f.cb.checked = on;
+    f.lab.classList.toggle('hecho', on);
+  }
+  const total = ITEMS.length, hechos = ITEMS.filter(i => marcados.has(i.id)).length;
+  $('hechos').textContent = hechos; $('total').textContent = total;
+  const pct = total ? Math.round(hechos * 100 / total) : 0;
+  $('relleno').style.width = pct + '%'; $('barra').setAttribute('aria-valuenow', pct);
+  const chips = $('chips'); chips.textContent = '';
+  for (const sec of SECCIONES) {
+    const lista = ITEMS.filter(i => i.s === sec.k), t = ITEMS.filter(i => i.s === sec.k && marcados.has(i.id)).length;
+    const c = document.createElement('span'); c.className = 'chip t-' + sec.k; c.textContent = sec.corto + ' ' + t + '/' + lista.length; chips.append(c);
+    const n = $('n-' + sec.k); if (n) n.textContent = t + '/' + lista.length;
+  }
+}
+async function alternar(id, on) {
+  if (on) marcados.add(id); else marcados.delete(id);
+  guardarLocal(); refrescar();
+  if (!db) return;
+  try {
+    const ref = db.collection('tildes').doc(id);
+    if (on) await ref.set({ on: true, en: new Date().toISOString() }); else await ref.delete();
+    $('estado').textContent = 'Guardado.';
+  } catch (e) {
+    $('estado').textContent = 'No se pudo guardar en la nube; queda en este teléfono.';
+  }
+}
+pintarBloques();
+(async () => {
+  try {
+    const claude = window.claude; if (!claude || !claude.use) return;
+    db = await claude.use('db'); if (!db) return;
+    const timer = setTimeout(() => { $('estado').textContent = 'Sin conexión con lo guardado: se usa lo de este teléfono.'; }, 10000);
+    db.collection('tildes').onSnapshot((snap) => {
+      clearTimeout(timer);
+      if (snap.metadata && snap.metadata.fromCache && snap.docs.length === 0) return;
+      const nube = new Set(snap.docs.map(d => d.id));
+      marcados.clear(); nube.forEach(i => marcados.add(i)); guardarLocal(); refrescar();
+    }, () => { clearTimeout(timer); });
+  } catch (e) {}
+})();
+</script>

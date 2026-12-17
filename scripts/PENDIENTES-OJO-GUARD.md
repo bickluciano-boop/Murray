@@ -2649,3 +2649,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Sin tocar (no están en su lista): cámara, micrófono y Bluetooth todavía dicen "administrador"/"titular"; el "Falta ubicación en segundo plano" (título "Sin esto, no vas a poder encontrar tu teléfono si te lo roban", botones "Activar ahora"/"Más tarde") es texto de la app, no de app.json; la pantalla propia de ubicación antes del cartel de Apple; Face ID/teclado ("Ingresá el código" solo si falla Face ID); sacar versión/build de la esquina.
 - Inglés: estos carteles del sistema están solo en español; para otro idioma hay que agregar InfoPlist.strings por idioma (parte del proyecto de idiomas).
 - Sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta, foto "Más tarde", Preparar este teléfono (arriba y solo nombre/correo/Activar), textos de ubicación y Face ID.
+
+## Checklist de cambios del 16/12 (17/12/2026)
+- `scripts/CHECKLIST-CAMBIOS-16DIC2026.md`: 56 cambios = 7 hechos y probados, 11 hechos sin probar (salen en la build del 17/12), 2 a medias, 36 pendientes.
+- Página para tildar desde el celular (Artifact privado, guarda lo tildado en la base de la página): https://claude.ai/artifact/6utFqe6pxahmrzQ1hEhg8K . Se regenera con `scripts/checklist/generar_checklist_pagina.py <salida.html>` (plantilla `plantilla.html`); los ids son c001… por orden del .md, así que para no perder tildes los cambios nuevos se agregan al final del .md o se actualizan estados sin reordenar.
+- La app y la build no se tocaron por esto.
