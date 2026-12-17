@@ -2721,3 +2721,7 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - A decidir con él: si el aviso es notificación en el teléfono, mensaje dentro de la app, o ambos; y si también avisa al revés (cuando el titular quita a alguien, que esa persona se entere).
 - Es cambio de servidor (panel) y posiblemente de app: no se hace sin su OK. Va después de la build 89 y sus pruebas.
 - Contexto: descubierto al probar los botones del mapa (iPhone de prueba y iPhone principal en familias cruzadas); se está probando dejar la familia para empezar de cero.
+
+## 17/12/2026 — Nota de Luciano: Ajustes abre abajo, no arriba
+- Al entrar a Ajustes (visto en el iPhone de prueba, con la sección "Unirme a una familia" a la vista) la pantalla aparece desplazada hacia abajo en vez de empezar desde arriba. Hay que revisar por qué (posible scroll previo guardado o foco en el campo del código) y hacer que siempre empiece arriba.
+- Para el próximo cambio de la app (después de la build 89 y sus pruebas). No se toca ahora.
