@@ -2637,3 +2637,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Luciano preguntó si puedo entrar a su PC y publicar. Hoy `list_computer_folders` vuelve vacío (la PC está apagada o sin la app de escritorio). Acordado: al llegar a la oficina dejar conectada la carpeta de la app (app de escritorio de Claude abierta, Configuración > Claude Code > Remote Control, elegir la carpeta) para poder aplicar instaladores y verificar que compilen aunque él no esté en la PC.
 - Reglas que siguen igual con la PC conectada: ninguna build ni deploy sin su OK explícito cada vez; claves, códigos y contraseñas solo los escribe él en su terminal.
 - Pendiente de aplicar (listo en GitHub): `aplicar-preparar-ajustes-app.ps1` (commit 1e8c9fe, SHA 1c744035…2c39; respaldo `.bak-17dic2026-preparar2`; la primera vez "Preparar este teléfono" muestra solo nombre, correo y "Activar Ojo Guard").
+
+## "Preparar este teléfono": solo nombre, correo y Activar aplicado y compila (17/12/2026)
+- `aplicar-preparar-ajustes-app.ps1` (commit 1e8c9fe, SHA 1c744035…2c39; respaldo `.bak-17dic2026-preparar2`; App.tsx largo 276754). Aplicado en la oficina, tsc OK. La PC todavía no aparecía conectada a la sesión (list_computer_folders vacío), se aplicó pegando el comando.
+- Verificar en el celular con la próxima build: la primera vez solo se ven nombre, correo y "Activar Ojo Guard"; Ajustes y Perfil siguen completos; en Android la guía de batería (antes abierta la primera vez) ahora está solo en Ajustes.
+- Siguiente: textos de permisos de iOS (ubicación, "Permitir siempre", Face ID) — requieren leer app.json de la app.
