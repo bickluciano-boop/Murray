@@ -2626,3 +2626,9 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - `src\ArranqueIdentidad.tsx`: botón "Más tarde" (entra sin foto, `onTerminar(null)`) y texto "La ve tu círculo en el mapa. Podés cambiarla cuando quieras." FotoPerfil.tsx ya maneja la falta de foto. Si alguien entra sin foto y vuelve a vincular el teléfono, la pantalla reaparece.
 - Pendiente: nombre y foto juntos en una sola pantalla (hoy el nombre que se pide es el del TELÉFONO, en "Preparar este teléfono"); verificar en el celular con la próxima build que "Más tarde" lleva a la pantalla siguiente y que Perfil muestra el círculo vacío sin romper.
 - Cambios sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta (una semana), foto de perfil "Más tarde".
+
+## "Preparar este teléfono": parte de arriba aplicada y compila (17/12/2026)
+- Instalador `aplicar-preparar-arriba-app.ps1` (commit f1079e9, SHA fba8ada4…f860; generador `generar_preparar_arriba_app.py`; respaldo `.bak-17dic2026-preparar`; App.tsx largo 276646). Aplicado, tsc OK.
+- Cambios: "Paso 4 de 4" con 4 barras (decía 6 de 6), sin "VERSIÓN" en esta pantalla (Ajustes la mantiene), sin tarjeta "MODO ADMINISTRADOR" ni "la empresa", frase "Poné un nombre a este teléfono y el correo donde querés recibir los avisos.", "Datos del teléfono" abierto la primera vez.
+- Pendiente de esta pantalla: dejar solo nombre/correo y un botón grande "Activar Ojo Guard" (el resto de los ajustes a la pestaña Ajustes con valores por defecto), "Protege tu iPhone contra robo" como sugerencia aparte después de activar, palabras técnicas (Pantalla OLED, Modo preventivo, clave señuelo, "Ojo Guard MS - Teléfono principal").
+- Sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta (una semana), foto "Más tarde", Preparar este teléfono (arriba).
