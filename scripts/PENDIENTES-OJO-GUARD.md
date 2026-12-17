@@ -2620,3 +2620,9 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Hoy la app no tiene soporte de idiomas (no usa expo-localization ni diccionario): todos los textos están escritos en español dentro de cada pantalla.
 - Plan propuesto: detectar el idioma del teléfono (expo-localization), diccionario es/en con español por defecto, pasar pantalla por pantalla. Incluye también: avisos push, mails del código (panel/Worker), permisos de iOS (Info.plist, ubicación en inglés hoy) y textos de la presentación.
 - Conviene hacerlo al final, cuando los textos en español estén definitivos, para no traducir dos veces. Requiere build nuevo (no se puede por actualización suelta).
+
+## Foto de perfil con "Más tarde" aplicado y compila (17/12/2026)
+- Instalador `aplicar-foto-mas-tarde-app.ps1` (commit 4de7f04, SHA 2eb43bb4…636d; generador `generar_foto_mas_tarde_app.py`; respaldo `.bak-17dic2026-mastarde`; largo 14714). Aplicado en la app de Luciano, tsc OK.
+- `src\ArranqueIdentidad.tsx`: botón "Más tarde" (entra sin foto, `onTerminar(null)`) y texto "La ve tu círculo en el mapa. Podés cambiarla cuando quieras." FotoPerfil.tsx ya maneja la falta de foto. Si alguien entra sin foto y vuelve a vincular el teléfono, la pantalla reaparece.
+- Pendiente: nombre y foto juntos en una sola pantalla (hoy el nombre que se pide es el del TELÉFONO, en "Preparar este teléfono"); verificar en el celular con la próxima build que "Más tarde" lleva a la pantalla siguiente y que Perfil muestra el círculo vacío sin romper.
+- Cambios sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta (una semana), foto de perfil "Más tarde".
