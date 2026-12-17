@@ -2715,3 +2715,9 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Incluye: Tu clave / clave trampa, textos de cuenta y permisos, textos de Ajustes, pantalla de ubicación, botón Atrás, cara primero, mail ya publicado aparte.
 - Pendiente: pegar la salida (número de build), esperar a Apple (hasta ~2 h) y probar en el iPhone de prueba. Android (223) queda para después de probar el iPhone.
 - No correr instaladores que toquen la carpeta de la app mientras comprime/sube.
+
+## 17/12/2026 — Idea de Luciano: avisar cuando alguien sale de una familia
+- Pedido: cuando una persona toca "Salir de esta familia", el titular tiene que enterarse con un mensaje claro tipo "Luciano salió de tu familia" (hoy, según el código del panel, solo le llega un correo; no hay aviso dentro de la app).
+- A decidir con él: si el aviso es notificación en el teléfono, mensaje dentro de la app, o ambos; y si también avisa al revés (cuando el titular quita a alguien, que esa persona se entere).
+- Es cambio de servidor (panel) y posiblemente de app: no se hace sin su OK. Va después de la build 89 y sus pruebas.
+- Contexto: descubierto al probar los botones del mapa (iPhone de prueba y iPhone principal en familias cruzadas); se está probando dejar la familia para empezar de cero.
