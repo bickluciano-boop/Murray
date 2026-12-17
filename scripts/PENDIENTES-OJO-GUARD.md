@@ -2725,3 +2725,10 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 ## 17/12/2026 — Nota de Luciano: Ajustes abre abajo, no arriba
 - Al entrar a Ajustes (visto en el iPhone de prueba, con la sección "Unirme a una familia" a la vista) la pantalla aparece desplazada hacia abajo en vez de empezar desde arriba. Hay que revisar por qué (posible scroll previo guardado o foco en el campo del código) y hacer que siempre empiece arriba.
 - Para el próximo cambio de la app (después de la build 89 y sus pruebas). No se toca ahora.
+
+## 17/12/2026 — Idea de Luciano: permisos entre adultos (con aprobación, en los dos sentidos)
+- Hoy (regla del panel, `canCommand`): solo el TITULAR de la familia puede hacer sonar, ubicar, pedir foto y audio y seguir en vivo a un adulto o a un menor. Un adulto NO puede darle órdenes al titular ni a otro adulto (solo ve y "Cómo llegar").
+- Visto el 17/12 con el iPhone principal (titular) y el iPhone de prueba (adulto): el principal tiene todos los botones sobre el de prueba, y al revés solo "Cómo llegar".
+- Pedido de Luciano: entre dos adultos tendría que haber permisos en los dos sentidos, aprobados; solo a los menores se les ordena sin que ellos aprueben (el tutor decide).
+- A decidir: (a) aprobación explícita de cada adulto (el otro acepta un permiso, que puede retirar), o (b) automático al ser adultos. Y si cada pedido avisa en pantalla a quien lo recibe (hoy sí avisa).
+- Es cambio de servidor y de panel/app: no se hace sin su OK, después de la build 89 y sus pruebas.
