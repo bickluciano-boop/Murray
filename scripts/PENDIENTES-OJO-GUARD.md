@@ -2662,3 +2662,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Requiere ventana de PowerShell abierta con `claude remote-control` y la PC prendida sin suspenderse.
 - En la carpeta de la app hay dos archivos vacíos `dir` y `eas` (0 bytes), creados por error de tipeo; inofensivos, se pueden borrar.
 - Build de iPhone lanzada: todavía falta el final de la salida (número de build y aviso de subida a Apple).
+
+## Build de iPhone del 17/12 (consultada en Expo, 17/12/2026)
+- Builds de iPhone en Expo (versión 0.9.1): 83, 84, 85 (16/12), 86 (17/12 01:19 UTC, la de las ilustraciones 3D), y **88** (17/12 17:49 UTC, terminó 17:53 UTC sin errores; id 5eae20d0-c74d-4ded-b338-aed55874d862). El 87 no aparece en la lista de Expo.
+- La 88 es la más nueva y coincide con el comando que Luciano lanzó esta tarde, pero desde Expo no se ve si se subió a Apple ni si ya terminó de procesarse: eso se confirma en TestFlight (la 88 tiene que aparecer, ~1 h después).
+- Probar la 88 con la lista de `scripts/CHECKLIST-CAMBIOS-16DIC2026.md` (los marcados (B)) y tildar en la página del checklist.
