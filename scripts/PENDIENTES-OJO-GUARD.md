@@ -2642,3 +2642,10 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - `aplicar-preparar-ajustes-app.ps1` (commit 1e8c9fe, SHA 1c744035…2c39; respaldo `.bak-17dic2026-preparar2`; App.tsx largo 276754). Aplicado en la oficina, tsc OK. La PC todavía no aparecía conectada a la sesión (list_computer_folders vacío), se aplicó pegando el comando.
 - Verificar en el celular con la próxima build: la primera vez solo se ven nombre, correo y "Activar Ojo Guard"; Ajustes y Perfil siguen completos; en Android la guía de batería (antes abierta la primera vez) ahora está solo en Ajustes.
 - Siguiente: textos de permisos de iOS (ubicación, "Permitir siempre", Face ID) — requieren leer app.json de la app.
+
+## Textos de permisos de iOS (ubicación y Face ID) aplicado (17/12/2026)
+- `aplicar-permisos-textos-app.ps1` (commit ba6bc26, SHA df619c24…5187; generador `generar_permisos_textos_app.py`; respaldo `.bak-17dic2026-permisos`; app.json largo 4968). Aplicado, compila.
+- Nuevos textos: ubicación al usar "Para que tu familia te vea en el mapa y puedas encontrar tu teléfono si lo perdés."; "Permitir siempre" "Así podés encontrar tu teléfono aunque la app esté cerrada, y tu familia te ve en el mapa."; Face ID "Para que solo vos puedas abrir Ojo Guard, con tu cara." (cada uno en infoPlist y en el plugin).
+- Sin tocar (no están en su lista): cámara, micrófono y Bluetooth todavía dicen "administrador"/"titular"; el "Falta ubicación en segundo plano" (título "Sin esto, no vas a poder encontrar tu teléfono si te lo roban", botones "Activar ahora"/"Más tarde") es texto de la app, no de app.json; la pantalla propia de ubicación antes del cartel de Apple; Face ID/teclado ("Ingresá el código" solo si falla Face ID); sacar versión/build de la esquina.
+- Inglés: estos carteles del sistema están solo en español; para otro idioma hay que agregar InfoPlist.strings por idioma (parte del proyecto de idiomas).
+- Sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta, foto "Más tarde", Preparar este teléfono (arriba y solo nombre/correo/Activar), textos de ubicación y Face ID.
