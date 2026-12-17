@@ -2654,3 +2654,11 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - `scripts/CHECKLIST-CAMBIOS-16DIC2026.md`: 56 cambios = 7 hechos y probados, 11 hechos sin probar (salen en la build del 17/12), 2 a medias, 36 pendientes.
 - Página para tildar desde el celular (Artifact privado, guarda lo tildado en la base de la página): https://claude.ai/artifact/6utFqe6pxahmrzQ1hEhg8K . Se regenera con `scripts/checklist/generar_checklist_pagina.py <salida.html>` (plantilla `plantilla.html`); los ids son c001… por orden del .md, así que para no perder tildes los cambios nuevos se agregan al final del .md o se actualizan estados sin reordenar.
 - La app y la build no se tocaron por esto.
+
+## Control remoto de la PC (17/12/2026)
+- En la PC de la oficina: Claude Code 2.1.351 instalado, `claude auth login` hecho, y `claude remote-control` corriendo en la carpeta de la app (PowerShell con `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` antes; confianza de carpeta "y", Remote Control "y", modo 1 same-dir, guardado para esa carpeta).
+- Probado desde el celular (app de Claude > Code > dispositivo "LB" > Nueva sesión): una sesión en LB listó los archivos reales de la app (App.tsx 278 KB, app.json 5 KB, 17 dic). Es otra sesión, separada de la de la nube: no conoce el contexto de este chat ni el repo Murray.
+- Esta sesión (nube) sigue sin ver la PC (`list_computer_folders` vacío). Flujo fuera de la oficina: yo preparo el instalador acá, Luciano le pega el comando a la sesión de LB, y me pega acá el resultado.
+- Requiere ventana de PowerShell abierta con `claude remote-control` y la PC prendida sin suspenderse.
+- En la carpeta de la app hay dos archivos vacíos `dir` y `eas` (0 bytes), creados por error de tipeo; inofensivos, se pueden borrar.
+- Build de iPhone lanzada: todavía falta el final de la salida (número de build y aviso de subida a Apple).
