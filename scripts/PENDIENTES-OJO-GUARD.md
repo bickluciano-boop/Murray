@@ -2732,3 +2732,5 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Pedido de Luciano: entre dos adultos tendría que haber permisos en los dos sentidos, aprobados; solo a los menores se les ordena sin que ellos aprueben (el tutor decide).
 - A decidir: (a) aprobación explícita de cada adulto (el otro acepta un permiso, que puede retirar), o (b) automático al ser adultos. Y si cada pedido avisa en pantalla a quien lo recibe (hoy sí avisa).
 - Es cambio de servidor y de panel/app: no se hace sin su OK, después de la build 89 y sus pruebas.
+- (17/12/2026, más tarde) Luciano confirmó ("Exacto, así como decís"): entre adultos, permisos en los dos sentidos y APROBADOS por cada uno (opción a); a los menores, sin aprobación. Luciano cree que "eso teóricamente ya estaba": revisar si hay algo de aprobación en el servidor en vivo antes de armar el cambio (en las copias del repo no lo encontré; el panel usa una regla fija por rol).
+- (17/12/2026) Pregunta frecuente de la gente: "¿qué significa Buen día?" (tarjeta "Cuidado de …"). Es el saludo diario opcional: ver explicación dada a Luciano; pensar si la tarjeta necesita una línea que lo explique.
