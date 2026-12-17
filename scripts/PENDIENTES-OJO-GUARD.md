@@ -2632,3 +2632,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Cambios: "Paso 4 de 4" con 4 barras (decía 6 de 6), sin "VERSIÓN" en esta pantalla (Ajustes la mantiene), sin tarjeta "MODO ADMINISTRADOR" ni "la empresa", frase "Poné un nombre a este teléfono y el correo donde querés recibir los avisos.", "Datos del teléfono" abierto la primera vez.
 - Pendiente de esta pantalla: dejar solo nombre/correo y un botón grande "Activar Ojo Guard" (el resto de los ajustes a la pestaña Ajustes con valores por defecto), "Protege tu iPhone contra robo" como sugerencia aparte después de activar, palabras técnicas (Pantalla OLED, Modo preventivo, clave señuelo, "Ojo Guard MS - Teléfono principal").
 - Sin build desde la última instalada: dispositivos con notebook, mayores con reloj, Crea tu cuenta (una semana), foto "Más tarde", Preparar este teléfono (arriba).
+
+## Conectar la PC de Luciano a la sesión (17/12/2026)
+- Luciano preguntó si puedo entrar a su PC y publicar. Hoy `list_computer_folders` vuelve vacío (la PC está apagada o sin la app de escritorio). Acordado: al llegar a la oficina dejar conectada la carpeta de la app (app de escritorio de Claude abierta, Configuración > Claude Code > Remote Control, elegir la carpeta) para poder aplicar instaladores y verificar que compilen aunque él no esté en la PC.
+- Reglas que siguen igual con la PC conectada: ninguna build ni deploy sin su OK explícito cada vez; claves, códigos y contraseñas solo los escribe él en su terminal.
+- Pendiente de aplicar (listo en GitHub): `aplicar-preparar-ajustes-app.ps1` (commit 1e8c9fe, SHA 1c744035…2c39; respaldo `.bak-17dic2026-preparar2`; la primera vez "Preparar este teléfono" muestra solo nombre, correo y "Activar Ojo Guard").
