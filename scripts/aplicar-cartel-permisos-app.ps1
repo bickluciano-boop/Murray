@@ -1,5 +1,5 @@
 ﻿# aplicar-cartel-permisos-app.ps1 - App (PROXIMA build, Android e iPhone): al activar, quita el cartel viejo de Siempre que salia encima del paso final de permisos.
-# Cambia src\App.tsx (respaldo .bak-18dic2026-cartelpermisos). Va en la carpeta de la APP. Requiere aplicar-permisos-final-app.ps1 ya aplicado.
+# Cambia App.tsx (respaldo .bak-18dic2026-cartelpermisos). Va en la carpeta de la APP. Requiere aplicar-permisos-final-app.ps1 ya aplicado.
 $ErrorActionPreference = "Continue"
 function Ok($t)  { Write-Host ("OK    " + $t) -ForegroundColor Green }
 function Mal($t) { Write-Host ("MAL   " + $t) -ForegroundColor Red }
@@ -22,11 +22,11 @@ function Sha([string]$ruta) { return (Get-FileHash -Algorithm SHA256 -LiteralPat
 
 if (-not (Test-Path (Join-Path $raiz "app.json")) -or (Test-Path (Join-Path $raiz "wrangler.toml"))) { Mal "Abri PowerShell en la carpeta de la APP (la que tiene app.json), no la del panel."; return }
 Ok "Carpeta correcta"
-if (-not (Test-Path (Join-Path $raiz "src\App.tsx"))) { Mal "No encuentro src\App.tsx en esta carpeta."; return }
-if ((Contar (Leer (Join-Path $raiz "src\App.tsx")).texto 'const [permisosFinal, setPermisosFinal]') -eq 0) { Mal "Falta aplicar antes aplicar-permisos-final-app.ps1. No toco nada."; return }
-if ((Contar (Leer (Join-Path $raiz "src\App.tsx")).texto '!backgroundLocation.granted && screen !== "setup"') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }
+if (-not (Test-Path (Join-Path $raiz "App.tsx"))) { Mal "No encuentro App.tsx en esta carpeta."; return }
+if ((Contar (Leer (Join-Path $raiz "App.tsx")).texto 'const [permisosFinal, setPermisosFinal]') -eq 0) { Mal "Falta aplicar antes aplicar-permisos-final-app.ps1. No toco nada."; return }
+if ((Contar (Leer (Join-Path $raiz "App.tsx")).texto '!backgroundLocation.granted && screen !== "setup"') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }
 $cambios = @(
-    @('src\App.tsx', 'cartel permisos: el aviso viejo de Siempre solo fuera de la activacion', '      const backgroundLocation = await Location.requestBackgroundPermissionsAsync();
+    @('App.tsx', 'cartel permisos: el aviso viejo de Siempre solo fuera de la activacion', '      const backgroundLocation = await Location.requestBackgroundPermissionsAsync();
       if (!backgroundLocation.granted) {
         Alert.alert(
           "Sin esto, no vas a poder encontrar tu teléfono si te lo roban",
