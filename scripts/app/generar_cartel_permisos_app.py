@@ -23,7 +23,8 @@ PARES = [
      '          "Sin esto, no vas a poder encontrar tu tel\u00e9fono si te lo roban",\n'),
 ]
 filas = [(M, t, v, n) for (t, v, n) in PARES]
-cambios = "$cambios = @(\n" + ',\n'.join("    @(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in filas) + "\n)\n"
+# Una sola fila: la coma inicial evita que PowerShell aplane @(@(...)) (si no, $c[0] es la primera letra).
+cambios = "$cambios = @(\n" + ',\n'.join("    " + ("," if len(filas) == 1 else "") + "@(%s, %s, %s, %s)" % tuple(psq(x) for x in f) for f in filas) + "\n)\n"
 i0 = base.index('$ErrorActionPreference'); j0 = base.index('Ok "Carpeta correcta"')
 cola = base[base.index('$descargas = @()'):].replace('.bak-version', SUF)
 MENSAJE = 'LISTO: la app compila bien. Al activar ya no sale el cartel viejo de Siempre encima del paso final de permisos (sale en la PROXIMA build, Android e iPhone).'

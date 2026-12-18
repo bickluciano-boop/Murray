@@ -26,7 +26,7 @@ if (-not (Test-Path (Join-Path $raiz "App.tsx"))) { Mal "No encuentro App.tsx en
 if ((Contar (Leer (Join-Path $raiz "App.tsx")).texto 'const [permisosFinal, setPermisosFinal]') -eq 0) { Mal "Falta aplicar antes aplicar-permisos-final-app.ps1. No toco nada."; return }
 if ((Contar (Leer (Join-Path $raiz "App.tsx")).texto '!backgroundLocation.granted && screen !== "setup"') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }
 $cambios = @(
-    @('App.tsx', 'cartel permisos: el aviso viejo de Siempre solo fuera de la activacion', '      const backgroundLocation = await Location.requestBackgroundPermissionsAsync();
+    ,@('App.tsx', 'cartel permisos: el aviso viejo de Siempre solo fuera de la activacion', '      const backgroundLocation = await Location.requestBackgroundPermissionsAsync();
       if (!backgroundLocation.granted) {
         Alert.alert(
           "Sin esto, no vas a poder encontrar tu teléfono si te lo roban",
