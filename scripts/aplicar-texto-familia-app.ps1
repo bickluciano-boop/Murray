@@ -1,4 +1,4 @@
-﻿# aplicar-texto-familia-app.ps1 - App (PROXIMA build, Android e iPhone): presentacion, coma de la primera pantalla, titulos en voseo y final de Dispositivos.
+﻿# aplicar-texto-familia-app.ps1 - App (PROXIMA build, Android e iPhone): presentacion, coma de la primera pantalla, titulos en voseo, final de Dispositivos y Un ultimo paso.
 # Cambia src\Bienvenida.tsx (respaldo .bak-19dic2026-textofamilia). Va en la carpeta de la APP.
 $ErrorActionPreference = "Continue"
 function Ok($t)  { Write-Host ("OK    " + $t) -ForegroundColor Green }
@@ -35,6 +35,9 @@ $cambios = @(
 '),
     @('src\Bienvenida.tsx', 'texto dispositivos: si pierden cualquier dispositivo, no solo el telefono', '    texto: "Sumá tu teléfono, notebook, reloj, auriculares, llaves y más: te avisamos si se alejan, y si perdés el teléfono lo encontrás.",
 ', '    texto: "Sumá tu teléfono, notebook, reloj, auriculares, llaves y más: te avisamos si se alejan, y si perdés alguno de ellos, lo encontrás.",
+'),
+    @('src\Bienvenida.tsx', 'texto ultimo paso: sin contar los permisos (la app pide cinco mas adelante)', '    texto: "Falta que Ojo Guard tenga dos permisos para avisarte a tiempo: tu ubicación y los avisos. Te los pedimos uno por uno.",
+', '    texto: "Falta darle a Ojo Guard los permisos para avisarte a tiempo. Te los pedimos uno por uno y te explicamos para qué sirve cada uno.",
 ')
 )
 $descargas = @()
@@ -126,5 +129,5 @@ if ($LASTEXITCODE -ne 0) {
     return
 }
 Write-Host ""
-Ok "LISTO: la app compila bien. Presentacion: coma corregida en la primera pantalla, titulos en voseo y final de Dispositivos (sale en la PROXIMA build, Android e iPhone)."
+Ok "LISTO: la app compila bien. Presentacion: coma corregida en la primera pantalla, titulos en voseo, final de Dispositivos y Un ultimo paso (sale en la PROXIMA build, Android e iPhone)."
 Write-Host ""
