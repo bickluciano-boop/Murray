@@ -1,4 +1,4 @@
-﻿# aplicar-texto-familia-app.ps1 - App (PROXIMA build, Android e iPhone): presentacion, coma de la primera pantalla y titulos en voseo.
+﻿# aplicar-texto-familia-app.ps1 - App (PROXIMA build, Android e iPhone): presentacion, coma de la primera pantalla, titulos en voseo y final de Dispositivos.
 # Cambia src\Bienvenida.tsx (respaldo .bak-19dic2026-textofamilia). Va en la carpeta de la APP.
 $ErrorActionPreference = "Continue"
 function Ok($t)  { Write-Host ("OK    " + $t) -ForegroundColor Green }
@@ -32,6 +32,9 @@ $cambios = @(
 '),
     @('src\Bienvenida.tsx', 'texto mayores: voseo en el titulo', '    titulo: "Cuida a quien más lo necesita",
 ', '    titulo: "Cuidá a quien más lo necesita",
+'),
+    @('src\Bienvenida.tsx', 'texto dispositivos: si pierden cualquier dispositivo, no solo el telefono', '    texto: "Sumá tu teléfono, notebook, reloj, auriculares, llaves y más: te avisamos si se alejan, y si perdés el teléfono lo encontrás.",
+', '    texto: "Sumá tu teléfono, notebook, reloj, auriculares, llaves y más: te avisamos si se alejan, y si perdés alguno de ellos, lo encontrás.",
 ')
 )
 $descargas = @()
@@ -123,5 +126,5 @@ if ($LASTEXITCODE -ne 0) {
     return
 }
 Write-Host ""
-Ok "LISTO: la app compila bien. Presentacion: coma corregida en la primera pantalla y titulos en voseo (sale en la PROXIMA build, Android e iPhone)."
+Ok "LISTO: la app compila bien. Presentacion: coma corregida en la primera pantalla, titulos en voseo y final de Dispositivos (sale en la PROXIMA build, Android e iPhone)."
 Write-Host ""
