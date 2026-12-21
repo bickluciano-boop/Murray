@@ -1,0 +1,60 @@
+# Frases de la app con tuteo o con "Ojo Guard MS" a la vista (21/12/2026)
+Revisión SOLO de lectura sobre la copia real de `App.tsx` (largo 282338 con LF). Faltan los otros archivos de `src\` (por ejemplo `Bienvenida.tsx`, `BorrarCuenta.tsx`, `MapaEnApp.tsx`), que no están en este contenedor. La búsqueda es por palabras sueltas (Revisa, Ingresa, Toca, Elige, Pide, Prueba, tienes, puedes…), así que puede dejar frases afuera y traer alguna que no hace falta cambiar. Nada de esto está corregido todavía.
+Total encontradas: 55 (con "Ojo Guard MS": 3).
+Voseo que se busca: Revisá, Volvé, Ingresá, Tocá, Elegí, Pedí, Probá, Verificá, Esperá, Abrí, Entrá, Activá, escribinos, tenés, podés.
+## Lista
+-  Además, el permiso de avisos de pantalla completa está desactivado: mientras siga así, Android convierte el aviso en una notificación común y la pantalla no se abre sola.
+- Aviso de pantalla completa: el último se disparó el ${formatearFecha(postedAt)}. La pantalla nativa de aviso no se abrió, y desde el 26/09/2026 eso es lo esperado. Para saber si el aviso salió, mira más abajo la línea "que pantalla se abrió".${avisoPermiso}
+- Aviso de pantalla completa: el último se disparó el ${formatearFecha(postedAt)}. La pantalla nativa de aviso no se abrió desde el ${formatearFecha(activityOpenedAt)}, y desde el 26/09/2026 eso es lo esperado: el aviso apunta a la pantalla de la app, que no se registra en esta línea. Para saber si salió, mira más abajo la línea "que pantalla se abrió".${avisoPermiso}
+- El código era correcto y este teléfono quedó registrado. Falta autorizarlo desde Ojo Guard MS: entra al panel, autoriza este equipo y después vuelve a vincularlo.
+- El código no es correcto o ya venció. Pide uno nuevo.
+- No pudimos completar la vinculación: no hubo una respuesta válida del servidor. Revisa la conexión y vuelve a intentar.
+- Elige Empresa o Prueba, ingresa tu correo y usa el código de seis números recibido. El código vence a los 15 minutos.
+- Revisa permisos de cámara, ubicación, micrófono y notificaciones. Las evidencias se guardan primero en el teléfono y se sincronizan cuando vuelve Internet.
+- Abre Ojo Guard, entra a Familia y amigos, busca Medicamentos y toca «Lo tomé».
+- No se pudieron enviar ${result.pendingCount} pendiente${result.pendingCount === 1 ? "" : "s"}. Revisa internet y vuelve a intentar.
+- Cuando alguien de tu familia mira dónde estás.
+- Permite la ubicación precisa o desactiva conscientemente Adjuntar ubicación.
+- Hace menos de 30 segundos ya pediste un código, y ese sigue siendo válido: busca el correo que ya te llegó. Si no aparece, espera unos segundos y vuelve a pedirlo.
+- Le pedimos el código a Ojo Guard MS. Si el correo está registrado, va a llegar en unos instantes — revisa también la carpeta de correo no deseado.
+- El código venció. Pide uno nuevo para continuar.
+- Todavía no pudimos iniciar el acceso seguro. Verifica la conexión y vuelve a intentar.
+- Verifica la conexión a internet y vuelve a intentar.
+- Prueba no disponible en Expo Go
+- Prueba de aviso en este teléfono.
+- Lo que sigue en rojo hay que activarlo a mano: tocá el botón, entrá a Ojo Guard y prendé lo que falta. Después volvé acá.
+- Lo que sigue en rojo hay que activarlo a mano: tocá el botón, entrá a Permisos y prendé lo que falta. Después volvé acá.
+- Ingresa el código
+- Toca cualquiera de las dos para verla en grande.
+- No se pudo completar la búsqueda. Prueba de nuevo más tarde.
+-  abre Ojo Guard MS entrando directo; mientras pide el acceso dice 
+- La foto quedó descartada igual. Para cuidar el sistema de un uso repetido, solo se devuelven unas pocas búsquedas por mes de forma automática — escríbenos si esta te tiene que servir igual.
+- La foto quedó descartada igual. Revisa la conexión y, si el problema sigue, escríbenos y te devolvemos la búsqueda a mano.
+- Revisa el permiso de fotos o abre la configuración de Android.
+- Ya tienes la última versión (${APP_VERSION}, build ${APP_BUILD_LABEL}).
+-  : ""}. La tuya es ${APP_VERSION}, build ${APP_BUILD_LABEL}. Se abre la página de descarga.
+- No pude consultar la última versión. Revisa la conexión e intenta de nuevo.
+- Prueba activarlo a mano desde Ajustes del teléfono → Seguridad (o Contraseñas y seguridad) → Administradores de dispositivo — en algunos equipos (Xiaomi/MIUI, por ejemplo) el sistema bloquea que una app abra esa pantalla sola.
+- En iPhone no existe este ajuste — iOS no le permite a ninguna app leer ese historial.
+- Prueba activarlo a mano desde Ajustes del teléfono → Aplicaciones → Acceso especial → Uso de datos → Ojo Guard.
+- Prueba de lectura
+- , y activa Ojo Guard.
+- Android tiene este permiso apagado. Modo perdido se va a activar igual, pero la pantalla NO se abre sola: sale como notificacion comun y hay que abrir Ojo Guard a mano para verla.
+- El teléfono pide un código para desbloquearse. Eso es lo que impide que usen el teléfono si te lo llevan.
+- Este teléfono no pide ningún código. Ojo Guard puede avisarte, ubicarlo y hacerlo sonar, pero NO puede impedir que lo usen: la pantalla de Modo perdido se dibuja encima del bloqueo de Android, y sin bloqueo no hay nada debajo.
+- Este teléfono no permite este permiso: Ajustes contesta \
+-  y no hay nada que puedas cambiar. Ojo Guard usa el otro camino: le pide a Android que abra la pantalla con un aviso de pantalla completa, que solo funciona con el teléfono bloqueado.
+-  funciona igual: Ojo Guard le pide a Android que abra una pantalla con un aviso de pantalla completa. Este permiso solo suma cuando el teléfono está desbloqueado y la app cerrada. Si al tocar el botón Ajustes dice \
+- 1. Ajustes › Face ID y código › Protección de dispositivo robado: actívala. As\u00ed, lejos de tus lugares habituales, apagar Buscar o cambiar tu cuenta de Apple pide tu cara y no alcanza con el código.
+- 2. En esa misma pantalla, más abajo, está lo que se puede usar con el iPhone bloqueado: apaga Centro de control. As\u00ed nadie puede poner el modo avión sin desbloquearlo y el teléfono sigue mandando su ubicación.
+- Qué se guarda como evidencia
+- Protección siempre activa
+- Hay 1 foto descartada que no se vuelve a revisar — volver a permitirla
+- Elige tu accesorio. La distancia indicada es aproximada.
+- No se detectaron accesorios. Pon el accesorio en modo vinculación e intenta otra vez.
+- No se pudo iniciar Bluetooth. Verifica que esté encendido e intenta nuevamente.
+- Confirma primero que eres dueño o tienes autorización para agregarlo.
+- ${device.name} quedó autorizado para la prueba de cercanía.
+- Ingresa un nombre para incorporarlo.
+- Elige el tipo de elemento.
+- No se pudo incorporar. Intenta nuevamente.
