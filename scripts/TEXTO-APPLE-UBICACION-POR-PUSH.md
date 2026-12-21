@@ -3,6 +3,14 @@
 Preparado el 21/12/2026 a pedido de Luciano ("averiguaría en Apple cómo podemos mejorar esa opción, ya que la app es de seguridad").
 **Es un borrador: no se manda hasta que Luciano lo revise y diga que sí.** Lo manda quien es el Account Holder (Luciano, lubick@me.com).
 
+## ACTUALIZACIÓN (21/12/2026, mirando el portal con Luciano)
+
+En el portal, "Location Push Service Extension" aparece en la lista normal de Capabilities del App ID `app.ojoguard.mobile` con una casilla
+que se puede tildar, y NO figura en la pestaña "Capability Requests" (en esa lista, entre "Increased Performance Headroom" y "Main Camera
+Access" no hay nada de ubicación). O sea: por lo que se ve, hoy NO hace falta pedírselo a Apple por formulario. Por eso este mensaje
+quizás no haga falta mandarlo; queda como borrador por si, al probar la extensión en un iPhone real, Apple la rechaza o pide explicación.
+Sigue sin verificarse: que funcione con la app cerrada o en segundo plano.
+
 ## Qué se quiere conseguir
 
 Hoy, cuando alguien de la familia pide "Ubicar" a un iPhone con Ojo Guard en segundo plano (o con la app cerrada), el pedido queda
