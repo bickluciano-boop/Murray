@@ -331,3 +331,75 @@ VerificarIdentidad.tsx:643: {parrafo("Listo: confirmamos que eres tú. Ya puedes
 VerificarIdentidad.tsx:654: const esperaFalla = falla?.espera && Date.parse(falla.espera) > Date.now() ? falla.espera : null;
 
 ```
+
+## Segunda lectura (solo lectura, 21/12/2026): líneas largas completas y más patrones de tuteo
+
+Salida del segundo comando de Luciano: 64 líneas con el texto completo (sin cortar a 220 caracteres) de las líneas largas y de patrones extra de tuteo. La tanda 4 usa la unión de las dos lecturas.
+
+```
+Bienvenida.tsx:399: <Fila c={c} icono="candado" titulo="Huella o Face ID" sub="Entras sin QR, con passkey" />
+Bienvenida.tsx:511: { titulo: "Bienvenido a Ojo Guard", texto: "Ojo Guard es un ecosistema: la app en tu teléfono, el panel en la computadora y tus dispositivos trabajan juntos para cuidar a los tuyos. Te mostramos qué puedes hacer.", ilus: (c) => <IlusEcosistema c={c} />, boton: "Empezar" },
+Bienvenida.tsx:512: { titulo: "Mira dónde están los tuyos", texto: "Mapa en vivo de tu círculo, con filtros En vivo, Hoy y 7 días. Cada persona es Adulto, Menor o Amigo, y cada uno ve solo lo que le corresponde.", ilus: (c) => <IlusMapa c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:513: { titulo: "Camino seguro con Modo Guardián", texto: "Eliges a dónde vas y cuánto tardas. Si no llegas a tiempo, les avisamos a tus referentes con tu última ubicación. Al llegar, tocas «Llegué».", ilus: (c) => <IlusGuardian c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:514: { titulo: "Pide ayuda en un segundo", texto: "Mantén el botón SOS 3 segundos y tu círculo recibe el aviso con tu ubicación en vivo. También puedes pedir ayuda sin abrir la app: con los botones de volumen en Android o un atajo en iPhone.", ilus: (c) => <IlusSos c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:515: { titulo: "Defensa antirrobo", texto: "Tienes dos claves: la tuya y una señuelo, por si alguien te obliga a abrir. Si alguien se equivoca en la pantalla de guardia, se guarda una foto, 10 segundos de audio y la ubicación. Sin internet, todo espera y se envía al reconectar.", ilus: (c) => <IlusAntirrobo c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:516: { titulo: "Si pierdes el teléfono", texto: "Hazlo sonar, ubícalo en el mapa y activa el Modo perdido con un mensaje para quien lo encuentre: contacto y recompensa, sin mostrar tu clave ni tu correo.", ilus: (c) => <IlusPerdido c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:517: { titulo: "Que nada se aleje", texto: "Suma tus objetos y accesorios con Bluetooth. Si uno sale del radio seguro que elegiste, por ejemplo 5 metros, te avisamos. Con «Detectar cerca» buscas accesorios a tu alrededor.", ilus: (c) => <IlusCercania c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:518: { titulo: "Evidencias y reconocimiento facial", texto: "Pide una evidencia de tus equipos vinculados, con foto, audio y ubicación. Y compárala con tus propias fotos y con intentos anteriores para saber quién fue.", ilus: (c) => <IlusFacial c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:519: { titulo: "Tus dispositivos y cuidado de mayores", texto: "Suma teléfonos, relojes con chip, auriculares y objetos. Ves ubicación, batería y piso estimado. Un reloj GPS puede avisar si la persona pide ayuda; el aviso de posible caída está en validación.", ilus: (c) => <IlusDispositivos c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:520: { titulo: "Avisos de llegada y salida", texto: "Elige un lugar, como Casa o el Colegio, y te avisamos cuando alguien llega o se va. La persona siempre se entera de que armaste el aviso: nada oculto.", ilus: (c) => <IlusLugares c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:521: { titulo: "Alertas y acceso seguro", texto: "Los movimientos de tu círculo te llegan como aviso en el teléfono. Los avisos de seguridad y las evidencias, por correo y, si lo activas, por SMS. Entras sin QR, con huella o código de 6 números.", ilus: (c) => <IlusAcceso c={c} />, boton: "Siguiente" },
+Bienvenida.tsx:522: { titulo: "Tu panel en la computadora", texto: "Ojo Guard MS: el mapa de la familia, tus equipos, las evidencias y los ajustes en una pantalla grande. Es parte del mismo ecosistema que tu app.", ilus: (c) => <IlusPanel c={c} />, boton: "Siguiente" },
+BorrarCuenta.tsx:108: Para volver a usar Ojo Guard, ábrela de nuevo y crea una cuenta nueva.
+BorrarCuenta.tsx:148: Se borran tus equipos, ubicaciones, evidencias (fotos y audios), tu familia y sus avisos, tu verificación de identidad y tu foto de perfil. Quienes invitaste dejan de verte, y tú dejas de ver a tu familia. Después de borrar, para volver a usar la app hay que abrir una cuenta nueva.
+earbudTone.ts:277: error: `iPhone a los 6 s (app ${AppState.currentState}): ${player.playing ? "sigue sonando" : "se detuvo"}, posicion ${Math.round(player.currentTime * 10) / 10} s`,
+FamiliaPantalla.tsx:129: ? (titulo === "Recibe tu SOS" ? `${nombre} no recibe tu SOS (es menor o amigo).` : `No recibes el SOS de ${nombre}.`)
+FamiliaPantalla.tsx:130: : encendida ? null : !llave.mine ? "Lo apagaste tú" : `Lo apagó ${nombre} de su lado`;
+FamiliaPantalla.tsx:182: <Text maxFontSizeMultiplier={TOPE_LETRA} style={sp.separador}>{`${MAYUS} \u2192 TÚ`}</Text>
+FamiliaPantalla.tsx:185: <Text maxFontSizeMultiplier={TOPE_LETRA} style={sp.separador}>{`TÚ \u2192 ${MAYUS}`}</Text>
+FamiliaPantalla.tsx:187: <FilaLlave P={P} tipo="sirena" titulo="Recibes su SOS" nombre={nombre} llave={permisos.recibisSuSos} bloqueada={fija("recibisSuSos")} guardando={guardandoClave("recibisSuSos")} onPress={alternar("recibisSuSos")} />
+FamiliaPantalla.tsx:188: {bloqueada || (permisos.fijas ?? []).length ? <Text maxFontSizeMultiplier={TOPE_LETRA} style={sp.nota}>{bloqueada ? "Con un menor no se puede cortar la ubicación ni el SOS." : "Verlo y recibir su SOS no se puede apagar: es lo que cuida a un menor. Lo tuyo sí lo puedes cortar."}</Text> : null}
+FamiliaPantalla.tsx:243: <Pressable key={o.valor} accessibilityRole="button" accessibilityState={{ selected: activa }} onPress={() => onElegir(o.valor)} style={{ ...(muchas ? { alignItems: "center" as const, width: 76 } : {}), backgroundColor: activa ? P.doradoFondo : P.campo, borderColor: activa ? P.doradoBorde : P.borde, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 }}>
+FamiliaPantalla.tsx:327: `Si lo apagas, tu SOS no le va a llegar a nadie (hoy le llega a: ${quienes}). Tampoco van a avisar la batería ni el Buen día. Ellos van a recibir un aviso de que lo apagaste.`,
+FamiliaPantalla.tsx:348: {`Servicios opcionales: los prendes y los apagas tú. ${destinatarios.length ? `Se avisa a: ${listaDeNombres(destinatarios)}.` : "Todavía no hay nadie que reciba tu SOS."}`}
+FamiliaPantalla.tsx:350: <FilaCuidado P={P} titulo="Batería baja y sin señal" detalle="Te avisa a ti si tu batería baja de 15%. Avisa a tu familia si pasan 6 horas sin señal (24 h si estabas en un lugar guardado)." on={prefs.bateria} guardando={guardando.includes("bateria")} onPress={() => void cambiar("bateria", { bateria: !prefs.bateria }, (c) => ({ ...c, prefs: { ...c.prefs, bateria: !prefs.bateria } }))} />
+FamiliaPantalla.tsx:557: ? "Si no oyes bien, el teléfono puede avisarte con un destello y con vibración. Destello: en Ajustes → Accesibilidad busca «flash» (se llama «Notificación con flash» o «Flash de cámara»). Vibración: deja el teléfono en «vibrar» y no en silencio total; en silencio total Android no deja que ninguna app suene ni vibre."
+FamiliaPantalla.tsx:558: : "Si no oyes bien, el iPhone puede avisarte con un destello y con vibración. Destello: Ajustes → Accesibilidad → Audio y visual → «Flash LED para alertas». Vibración: Ajustes → Sonidos y vibraciones → «Vibrar en silencio»; así, con el interruptor lateral en silencio, igual vibra.";
+FamiliaPantalla.tsx:562: <Text maxFontSizeMultiplier={TOPE_LETRA} style={{ color: P.textoClaro, fontSize: 13.5, fontWeight: "700", textDecorationLine: "underline" }}>{abierta ? "Ocultar" : "¿No oyes bien los avisos?"}</Text>
+FamiliaPantalla.tsx:623: ? "Todavía no hay nadie que reciba tu SOS. Suma a alguien antes de prender este aviso."
+FamiliaPantalla.tsx:703: Alert.alert(`¿Borrar ${it.nombre}?`, "Dejas de recibir su recordatorio.", [
+FamiliaPantalla.tsx:847: <Text maxFontSizeMultiplier={TOPE_LETRA} style={sp.nota}>Elige la hora y toca «Agregar esta hora». Puedes poner varias. Si tomas varios medicamentos a la misma hora, carga cada uno con esa hora: te llega un solo aviso.</Text>
+FamiliaPantalla.tsx:970: <Text style={{ color: P.textoDebil, fontSize: 12, fontWeight: "800", letterSpacing: 1.1, marginBottom: 8, marginTop: 4 }}>TÚ</Text>
+FamiliaPantalla.tsx:974: {lugares.length ? lugares.map((t) => <Text key={t} maxFontSizeMultiplier={TOPE_LETRA} style={botones.ayuda}>{t}</Text>) : <Text maxFontSizeMultiplier={TOPE_LETRA} style={botones.ayuda}>Todavía no estás en ninguna familia.</Text>}
+FamiliaPantalla.tsx:1150: "Dejas de ver a esa familia en el mapa y ellos dejan de verte. Para volver, te tienen que mandar una invitación nueva.",
+FamiliaPantalla.tsx:1297: {(sosA(people) ?? []).length ? `Tu SOS les suena en la app a: ${listaDeNombres(sosA(people) ?? [])}.` : sosApagado ? "Tu SOS está apagado: no le suena a nadie. Enciéndelo en la tarjeta CUIDADO." : "Hoy tu SOS no le suena a nadie en la app. Suma a alguien desde el mapa del Inicio."}
+FamilySection.tsx:161: "Dejas de ver a esa familia en el mapa y ellos dejan de verte. Para volver, te tienen que mandar una invitaci\u00f3n nueva.",
+FotoPerfil.tsx:127: setAviso(subida ? "Listo, tu foto de perfil quedó guardada y tu círculo ya la ve." : "Tu foto quedó guardada en este teléfono, pero no se pudo compartir con tu círculo. Revisa la conexión y toca Compartir con mi círculo.");
+indiceBusqueda.ts:43: { id: "permisos-android", titulo: "Permisos de Android", ayuda: "Revisa que Ojo Guard tenga todo lo que necesita", grupo: "permisos", palabras: "permiso permisos autorizar acceso android estado detalle revisar permisos", soloAndroid: true },
+indiceBusqueda.ts:44: { id: "guia-android", titulo: "Evitar que Android bloquee Ojo Guard", ayuda: "Cuatro ajustes para que Android no frene la app", grupo: "permisos", palabras: "bloquear bloquea frena frenar cierra se cierra optimizacion segundo plano bateria ahorro de energia no funciona no responde guia", soloAndroid: true },
+indiceBusqueda.ts:45: { id: "iphone-robo", titulo: "Protege tu iPhone contra robo", ayuda: "Dos ajustes del iPhone, un minuto", grupo: "permisos", palabras: "iphone robo robado face id codigo proteccion dispositivo robado buscar apple", soloIphone: true },
+indiceBusqueda.ts:46: { id: "autonomia", titulo: "Preparar autonomía para Modo perdido", ayuda: "Batería, alarmas y avisos de pantalla completa", grupo: "permisos", palabras: "autonomia bateria alarma alarmas avisos pantalla completa exactas modo perdido preparar dr ojo guard diagnostico" },
+indiceBusqueda.ts:50: { id: "reforzada", titulo: "Protección reforzada", ayuda: "Mantiene Ojo Guard despierto en este teléfono", grupo: "permisos", palabras: "proteccion reforzada despierto segundo plano servicio notificacion fija bateria gasta ordenes tardan demora", soloAndroid: true },
+indiceBusqueda.ts:58: { id: "deteccion-desbloqueo", titulo: "Detección de intentos de desbloqueo", ayuda: "Saca una foto sola si alguien insiste en entrar", grupo: "claves", palabras: "deteccion intentos desbloqueo desbloquear intruso intrusos ladron pin fallido foto sola camara", soloAndroid: true },
+indiceBusqueda.ts:61: { id: "intentos", titulo: "Intentos de entrada", ayuda: "Fotos y registro de quien intentó entrar", grupo: "fotos", palabras: "intentos entrada intrusos intruso fotos foto camara galeria historial quien entro registro evidencias" },
+indiceBusqueda.ts:62: { id: "ms", titulo: "Ojo Guard MS · Teléfono principal", ayuda: "La conexión con el panel", grupo: "conexion", palabras: "ms panel consola vincular vinculado conexion cuenta enlace desvincular telefono principal web ordenes" },
+indiceBusqueda.ts:63: { id: "salud", titulo: "Salud y emergencias", ayuda: "Tu tarjeta de salud: lo que te piden en una emergencia", grupo: "configuracion", abre: "salud", palabras: "salud tarjeta sangre grupo sanguineo factor alergia alergias medicamentos remedios obra social prepaga credencial afiliado medico emergencia accidente donante cirugias datos medicos" },
+indiceBusqueda.ts:64: { id: "reloj", titulo: "Reloj con detección de caídas", ayuda: "Un complemento por si te caes y no puedes pedir ayuda", grupo: "configuracion", abre: "reloj", palabras: "reloj relojes caida caidas deteccion pulsera smartwatch apple watch galaxy watch video presentacion" },
+indiceBusqueda.ts:65: { id: "familia", titulo: "Familia y amigos", ayuda: "Unirme con un código, pausar mi ubicación y el SOS", grupo: "familia", palabras: "familia amigos codigo invitar unirme pausar ubicacion sos emergencia ayuda menores hijos compartir" },
+liveLocation.ts:135: error: `arranco, sigue hasta ${new Date(await hastaGuardado()).toISOString()}`,
+proteccion.ts:60: const total = items.reduce((suma, item) => suma + item.peso, 0);
+proteccion.ts:62: const logrado = items.reduce((suma, item) => suma + item.peso * (item.estado === "ok" ? 1 : item.estado === "revisar" ? 0.5 : 0), 0);
+proteccion.ts:162: detalle: "No tengo registro de que el atajo haya funcionado. Armalo más abajo en «Pedir ayuda sin buscar el botón» y pruébalo una vez (manda un SOS de verdad: avísale a tu familia y cancélalo con «Estoy bien»).",
+proteccion.ts:201: detalle: `La última vez que la app se despertó sola a buscar órdenes fue ${haceCuanto(new Date(ultima).toISOString())}. Android puede estar durmiendo la app: una orden (Modo perdido, hacer sonar) tardaría en llegar. Revisa la batería.`,
+ProteccionBlock.tsx:100: setAvisoSirena(sono ? "Mandé una alarma de prueba. Si no la oís, revisa el volumen de alarma y que no tengas auriculares Bluetooth conectados." : "No pude mandar la prueba. Revisa que las notificaciones estén permitidas.");
+SosBlock.tsx:48: no_recipients: "No hay nadie a quien avisar. Suma a alguien a tu familia primero.",
+SosBlock.tsx:49: sos_off: "Tu SOS está apagado. Enciéndelo en Ajustes, Familia y amigos, tarjeta CUIDADO.",
+SosBlock.tsx:194: accessibilityHint="Mantenlo apretado 3 segundos para avisarle a tu familia"
+SosBlock.tsx:241: accessibilityHint="Mantenlo apretado 3 segundos para avisarle a tu familia"
+SosBlock.tsx:283: Mantén apretados los dos botones de volumen durante 3 segundos, aunque la pantalla esté apagada. Para activarlo toca el botón, busca «Ojo Guard SOS» en Accesibilidad y actívalo. Solo mira los botones de volumen: no lee la pantalla.
+sosTask.ts:138: ? "No hay nadie a quien avisar: suma a alguien a tu familia."
+sosTask.ts:140: ? "Tu SOS está apagado. Enciéndelo en Ajustes, Familia y amigos."
+TarjetaSaludPantalla.tsx:662: {campo("Otros medicamentos (los que tomas de vez en cuando)", b.otrosMedicamentos, (v) => cambiar("otrosMedicamentos", v), { multilinea: true, max: 300 })}
+VerificarIdentidad.tsx:428: "Celular quieto, a la altura de los ojos, y solo tú en la imagen.",
+
+```
