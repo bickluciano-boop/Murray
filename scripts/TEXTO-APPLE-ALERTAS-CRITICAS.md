@@ -74,3 +74,32 @@ del mapa con el botón "Hacer sonar".
 Cuando aprueben: permiso `com.apple.developer.usernotifications.critical-alerts` en `app.json`, sonido de
 alarma propio en el aviso del servidor (`sound: { critical: 1, ... }`) y pedir el permiso de alertas críticas
 al usuario (con una pantalla que explique para qué). Va todo en una sola build de iPhone.
+
+## Seguimiento del caso 103014179747 (borrador del 21/12/2026; NO enviado hasta que Luciano diga que sí)
+
+Idea: responder el mismo mail de Apple Developer Support (queda el número de caso en el asunto), desde lubick@me.com. Es una consulta de
+estado, no un pedido nuevo. Si no contestan en ~5 días hábiles, la guía que se ve en foros (no es documentación de Apple) es volver a
+mandar el pedido por el formulario de Alertas críticas (developer.apple.com/contact/request/notifications-critical-alerts-entitlement/).
+
+```
+Hello,
+
+Thank you for the automated confirmation of case 103014179747. I am following up because I have not
+received a decision on my Critical Alerts entitlement request. The original request was submitted on
+October 9, 2026 (Request ID 7R4MM73U2Y), more than ten weeks ago.
+
+In the Certificates, Identifiers & Profiles section of my account, the App ID app.ojoguard.mobile shows
+"No Requests" for Critical Alerts under Capability Requests, and the capability is not available to enable.
+Could you please confirm:
+1. that the request is linked to Team 8XZ6R7M4A9 and the Bundle ID app.ojoguard.mobile, and
+2. its current status, or what additional information you need from me?
+
+As a reminder, Ojo Guard is a personal and family safety app. Critical Alerts would be used only for
+(1) an SOS that a person sends on purpose to their own family circle, and (2) a "make it ring" alert to
+find a lost or stolen phone, never for marketing or general notifications.
+
+Thank you very much for your help.
+
+Luciano Julian Bick
+lubick@me.com
+```
