@@ -27,8 +27,8 @@ function ShaTexto([string]$t) {
     $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
     return (($hash | ForEach-Object { $_.ToString("x2") }) -join "")
 }
-$huellaBase = "631f6ba0a610bc03b42f5dca60e763f7c0ebd9b3c055de0c0d9180db84a11ce7"
-$huellaFinal = "f6794721542f0eb22173e784b3a9b1ec127009d3d8a935f3ef9f84ea6fea45e2"
+$huellaBase = "f2514826eef5acec850c48a4a15c350afc19be79776302b0840cfdd65ff07e5a"
+$huellaFinal = "9f37c7ac2b701ed8c70f26706dcf20db986cb68a2c922117b012bb22e21e3f22"
 
 if (-not (Test-Path (Join-Path $raiz "wrangler.toml"))) { Mal "Abri PowerShell en la carpeta del PANEL (la que tiene wrangler.toml), no la de la app."; return }
 Ok "Carpeta correcta"

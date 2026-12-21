@@ -7,7 +7,8 @@
 import hashlib, re, sys
 R = '/home/user/Murray/scripts/'
 S = '/tmp/claude-0/s/092372379761/scratchpad/panel-tf/'
-BASE = '/root/.claude/uploads/459a989e-0585-521a-8ee1-3a385ef7024a/98c774f1-panel-mapa-actual.txt'
+# Copia EXACTA del src\panel-mapa.txt real de Luciano (pegada por Luciano el 21/12/2026, 2586 lineas, LF). La primera copia que subio era vieja (sin los lotes 1a/1b del 16/12) y la guarda de huella frenó el instalador.
+BASE = R + 'panel/base/panel-mapa-real-21dic2026.txt'
 tpl = open(R + 'aplicar-mapa-lote1a-panel.ps1', encoding='utf-8-sig').read().replace('\r\n', '\n')
 base = open(BASE, encoding='utf-8').read().replace('\r\n', '\n')
 SUF = '.bak-21dic2026-tiemposfoto'

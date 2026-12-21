@@ -423,7 +423,7 @@ function haceCuanto(fecha) {
 /** Distancia desde donde está quien mira el panel. A 10 m o menos dice "Cerca": el GPS no distingue menos que eso. */
 function textoDistancia(m) {
   if (m === null || !Number.isFinite(m)) return "";
-  if (m <= CONFIG.cercaMetros) return "Cerca";
+  if (m <= CONFIG.cercaMetros) return "Cerca de vos";
   if (m < 100) return `${Math.round(m)} m`;
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
   if (m < 100_000) return `${(m / 1000).toFixed(1).replace(".", ",")} km`;
@@ -820,7 +820,7 @@ function construir() {
         <button type="button" data-rango="vivo" class="on"><i></i>En vivo</button>
         <button type="button" data-rango="hoy">Hoy</button>
         <button type="button" data-rango="semana">7 días</button>
-        <button type="button" data-rango="dia">Un día</button>
+        <button type="button" data-rango="dia">Elegir día</button>
       </div>
       <style id="ogm-tarjeta-css">@media (min-width:900px){#og-mapa .ogm-tarjeta{box-sizing:border-box;max-height:calc(100% - 240px)}}</style>
       <style id="ogm-dia-css">/*v3*/#og-mapa .ogm-aviso{width:max-content;box-sizing:border-box;max-width:calc(100% - 24px)}@media (max-width:899px){#og-mapa .ogm-aviso{left:12px;transform:none;max-width:calc(100% - 124px);text-align:left}}#og-mapa .ogm-dia,#og-mapa .ogm-dia *{box-sizing:border-box}#og-mapa .ogm-dia{position:absolute;z-index:3;top:72px;left:18px;display:grid;grid-template-columns:32px 122px 32px;align-items:center;gap:0 2px;padding:3px;background:var(--ogm-panel);border:1px solid var(--ogm-linea);border-radius:14px;box-shadow:var(--ogm-sombra);width:max-content;max-width:calc(100% - 96px)}#og-mapa .ogm-dia.hidden{display:none}#og-mapa .ogm-dia button{flex:none;width:32px;height:30px;padding:0;border-radius:10px;font-size:1.15rem;line-height:1;color:var(--ogm-oro-vivo)}#og-mapa .ogm-dia input{flex:none;width:122px;min-width:0;height:30px;padding:0 4px;border-radius:10px;border:1px solid var(--ogm-linea);background:transparent;color:var(--ogm-texto);font:inherit;font-size:.78rem;color-scheme:dark light}#og-mapa .ogm-dia-txt{grid-column:1/-1;font-size:.72rem;line-height:1.15;color:var(--ogm-suave);padding:1px 6px 2px}#og-mapa .ogm-dia-txt:empty{display:none}@media (max-width:899px){#og-mapa .ogm-dia{top:calc(max(12px, env(safe-area-inset-top)) + 50px);left:6px;max-width:calc(100% - 106px)}#og-mapa .ogm-seg{left:6px;padding:3px;max-width:calc(100% - 66px);overflow-x:auto;scrollbar-width:none}#og-mapa .ogm-seg::-webkit-scrollbar{display:none}#og-mapa .ogm-seg button{padding:7px 5px;font-size:.7rem;gap:3px;white-space:nowrap;flex:none}#og-mapa .ogm-seg i{width:6px;height:6px;box-shadow:0 0 0 3px color-mix(in srgb, var(--ogm-vivo) 22%, transparent)}}#og-mapa .ogm-aviso-hist{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px;margin:8px 0;border:1px solid var(--ogm-linea);border-radius:12px;background:transparent;color:var(--ogm-texto)}#og-mapa .ogm-aviso-hist i{flex:none;width:22px;height:22px;border:2px solid var(--ogm-oro-vivo);border-radius:6px;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--ogm-oro-vivo)}#og-mapa .ogm-aviso-hist.on i{background:var(--ogm-oro-fondo)}#og-mapa .ogm-aviso-hist strong{display:block;font-size:.9rem}#og-mapa .ogm-aviso-hist small{display:block;font-size:.76rem;color:var(--ogm-suave);margin-top:2px}</style>
@@ -1113,7 +1113,28 @@ async function abrir() {
 
 /** Ubicación de quien mira el panel (celular o compu): sirve para "a 2,3 km" / "Cerca". */
 let redibujoPendiente = null;
+/** Dentro de la app, la propia app mide la ubicacion y se la pasa al mapa (window.__ojoPos): asi la pagina no la pide y iPhone no muestra su cartel en ingles. */
+function usarPosicionDeLaApp(p) {
+  if (!p || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lng))) return;
+  const lat = Number(p.lat), lng = Number(p.lng);
+  estado.yo = { lat, lng, precision: Number(p.precision) || 0 };
+  // Igual que con el GPS de la pagina: se redibuja solo si te moviste 25 m o pasaron 15 s.
+  const antes = estado.yoDibujado;
+  const movio = !antes || Math.hypot((lat - antes.lat) * 111_000, (lng - antes.lng) * 111_000 * Math.cos((lat * Math.PI) / 180)) > 25;
+  if (!redibujoPendiente && (movio || Date.now() - antes.en > 15_000)) {
+    redibujoPendiente = setTimeout(() => {
+      redibujoPendiente = null;
+      estado.yoDibujado = { lat, lng, en: Date.now() };
+      dibujar();
+    }, 800);
+  }
+}
 function seguirMiUbicacion() {
+  if (window.__OJO_APP_UBICACION__) {
+    window.__ojoPos = usarPosicionDeLaApp;
+    if (window.__ojoPosInicial) usarPosicionDeLaApp(window.__ojoPosInicial);
+    return;
+  }
   if (estado.miReloj !== null || !navigator.geolocation) return;
   estado.miReloj = navigator.geolocation.watchPosition(
     (pos) => {
@@ -1135,6 +1156,7 @@ function seguirMiUbicacion() {
 }
 function dejarMiUbicacion() {
   if (estado.miReloj !== null) navigator.geolocation?.clearWatch(estado.miReloj);
+  window.__ojoPos = null;
   estado.miReloj = null;
 }
 
@@ -1219,7 +1241,7 @@ async function refrescar(forzarRecorrido = false) {
     estado.elegido = (conUbicacion[0] || estado.equipos[0])?.id || null;
     forzarRecorrido = true;
   }
-  if (!conUbicacion.length && estado.equipos.length) aviso("Todavía no hay ubicaciones. Toca «Ubicar ahora» para pedir la primera.");
+  if (!conUbicacion.length && estado.equipos.length) aviso("Todavía no hay ubicaciones. Tocá un dispositivo y después «Ubicar ahora».");
   if (!estado.equipos.length) aviso("Todavía no hay dispositivos vinculados a esta cuenta.");
   // La primera vez se dibujan ya las personas y los equipos; el recorrido (otro pedido) llega despues y se redibuja.
   if (!estado.primerDibujo) { estado.primerDibujo = true; try { dibujar(); document.documentElement.classList.remove("abriendo"); } catch (error) { console.error("dibujar", error); } }
@@ -1439,7 +1461,7 @@ function htmlTarjetaApp(e, st, km, paradasLista, siguiendo, sonandoAhora) {
       ? baldosa("stop-ring", ICONO_DETENER, "Detener sonido", "Corta la alarma del equipo.", "parar")
       : baldosa("alarm", ICONO_SONAR, "Hacer sonar", "Hace sonar el equipo para encontrarlo. Se corta solo al minuto."));
     botones.push(baldosa("locate", ICONO_UBICAR, "Ubicar ahora", "Pide al equipo que mande su ubicación de ahora."));
-    botones.push(baldosa("capture-evidence", ICONO_EVIDENCIA, "Evidencia", e.tipo === "persona"
+    botones.push(baldosa("capture-evidence", ICONO_EVIDENCIA, e.tipo === "persona" ? "Foto y audio" : "Foto del intruso", e.tipo === "persona"
       ? "Pide una foto y un audio. La persona ve cada pedido en su teléfono."
       : "Saca una foto y graba unos segundos de audio, y te los manda. En iPhone, solo con Ojo Guard abierta."));
   }
@@ -1451,13 +1473,13 @@ function htmlTarjetaApp(e, st, km, paradasLista, siguiendo, sonandoAhora) {
   }
   const datos = [
     km >= 0.05 ? `Hoy ${km.toFixed(1).replace(".", ",")} km` : "",
-    e.precision === null ? "" : `Margen de error ±${Math.round(e.precision)} m`,
+    e.precision === null ? "" : `Precisión: ${Math.round(e.precision)} metros`,
   ].filter(Boolean).join(" · ");
   return `
     <button type="button" class="ogm-asa" data-accion="cerrar-tarjeta" aria-label="Plegar o desplegar"></button>
     <div class="ogm-cab ogm-cab-app">
       <button type="button" class="ogm-foto" data-accion="foto" title="Cambiar foto" ${e.tipo !== "telefono" || DEMO ? "disabled" : ""}>${avatarHtml(e, "grande")}</button>
-      <div><p class="ogm-nom"><strong>${nombreHtml(e)}</strong>${etiquetaRol(e)}</p><small>${cuando}</small><small class="ogm-donde">${esc(e.direccion || (e.lat !== null ? `${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}` : "Todavía sin ubicación"))}</small></div>
+      <div><p class="ogm-nom"><strong>${nombreHtml(e)}</strong>${etiquetaRol(e)}</p><small>${cuando}</small><small class="ogm-donde">${esc(e.direccion || (e.lat !== null ? `${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}` : (puedeOrdenar(e) ? "Tocá «Ubicar ahora» para pedir su ubicación." : "Todavía no mandó su ubicación.")))}</small></div>
       <button type="button" class="ogm-cerrar" data-accion="soltar" aria-label="Cerrar y volver a la lista" title="Volver a la lista">✕</button>
     </div>
     ${botones.length ? `<div class="ogm-tiles">${botones.join("")}</div>` : ""}
@@ -1502,7 +1524,7 @@ function dibujar() {
   ].filter(Boolean).join(" · ");
   const fila = (e) => {
     const st = estadoDe(e);
-    const bat = e.bateria === null ? "" : ` <span class="ogm-bat${e.bateria < 25 ? " baja" : ""}" title="Batería ${Math.round(e.bateria)}%"><i style="width:${Math.max(4, Math.min(100, e.bateria))}%"></i></span>`;
+    const bat = e.bateria === null ? "" : ` <span class="ogm-bat${e.bateria < 25 ? " baja" : ""}" title="Batería ${Math.round(e.bateria)}%"><i style="width:${Math.max(4, Math.min(100, e.bateria))}%"></i></span> ${Math.round(e.bateria)}%`;
     const dist = textoDistancia(distanciaA(e));
     return `<li data-id="${esc(e.id)}" class="${e.id === estado.elegido ? "sel" : ""}" tabindex="0">${avatarHtml(e, "chico")}<div><span class="ogm-nombre"><strong>${esc(e.nombre)}</strong>${chipMarca(e)}${etiquetaRol(e)}${sosDe(e) ? '<u class="ogm-rol ogm-rol-sos">SOS</u>' : ""}${dist ? `<em class="ogm-dist">${esc(dist)}</em>` : ""}</span><small>${st.texto ? `<b class="${st.clase}">${st.clase === "vivo" ? "● " : ""}${esc(st.texto)}</b> · ` : ""}${esc(textoHace(e, true))}${bat}</small>${e.direccion ? `<small class="ogm-dir">${esc(e.direccion)}</small>` : ""}</div>${botonSonar(e)}</li>`;
   };
@@ -1583,7 +1605,7 @@ function dibujar() {
     </div>
     <p class="ogm-direc">${esc(textoLugarGuardado(elegido) || elegido.direccion || (elegido.lat !== null ? `${elegido.lat.toFixed(5)}, ${elegido.lng.toFixed(5)}` : "Todavía sin ubicación"))}</p>
     <div class="ogm-datos">
-      <span title="Cuánto se puede equivocar el GPS del dispositivo. No es la distancia hasta ti: esa es «De ti»."><em>Margen de error</em>${elegido.precision === null ? "—" : `±${Math.round(elegido.precision)} m`}</span>
+      <span title="Cuánto se puede equivocar el GPS del dispositivo. No es la distancia hasta ti: esa es «De ti»."><em>Precisión</em>${elegido.precision === null ? "—" : `${Math.round(elegido.precision)} metros`}</span>
       <span><em>Batería</em>${elegido.bateria === null ? "—" : `${Math.round(elegido.bateria)}%`}</span>
       <span><em>Hoy</em>${km >= 0.05 ? `${km.toFixed(1).replace(".", ",")} km` : "—"}</span>
       ${estado.yo && elegido.lat !== null ? `<span><em>De ti</em>${esc(textoDistancia(distanciaA(elegido)))}</span>` : ""}
@@ -1668,6 +1690,11 @@ async function vigilarOrdenVivo(id, commandId) {
       dibujar();
       return;
     }
+  }
+  // Si despues de esperar el telefono no contesto, se dice en vez de dejar "Conectando..." para siempre (la orden se sigue renovando por si se conecta).
+  if (estado.vivo?.id === id && String(estado.vivo.texto || "").startsWith("Conectando")) {
+    estado.vivo.texto = "El teléfono no responde: puede estar apagado o sin internet.";
+    dibujar();
   }
 }
 
@@ -2380,6 +2407,11 @@ const MOTIVOS_CAPTURA = {
   capture_already_running: "el teléfono ya estaba sacando otra foto.",
 };
 
+// Errores de una orden (ubicar, hacer sonar) dichos en palabras: antes se mostraba el codigo tal cual.
+const MOTIVOS_ORDEN = {
+  location_timeout: "el teléfono no respondió. Puede estar apagado o sin internet.",
+};
+
 async function copiarLink(boton) {
   try {
     await navigator.clipboard.writeText(boton.dataset.link);
@@ -2463,15 +2495,24 @@ async function ordenar(tipo, boton, equipo = equipoElegido()) {
       if (c.status === "failed" && tipo === "capture-evidence") { avisar(`No se pudo: ${MOTIVOS_CAPTURA[String(c.error || "").split(":")[0]] || `${aparato} no pudo sacar la foto.`}`); break; }
       if (c.status === "executed") {
         avisar(tipo === "locate" ? "Ubicación recibida." : tipo === "alarm" ? `${Aparato} está sonando. Se corta solo al minuto.` : "Sonido detenido.");
+        // "Ubicacion recibida." y "Sonido detenido." se borran solos a los 6 segundos (antes quedaban en la tarjeta hasta cerrarla).
+        if (tipo !== "alarm") {
+          const idAviso = equipo.id, textoAviso = estado.mensajeOrden?.texto;
+          setTimeout(() => { if (estado.mensajeOrden?.id === idAviso && estado.mensajeOrden?.texto === textoAviso) mensajeTarjeta("", idAviso); }, 6000);
+        }
         estado.ultimoRecorrido = 0;
         await refrescar(true);
         break;
       }
-      if (c.status === "failed") { avisar(c.error ? `No se pudo: ${c.error}` : `${Aparato} no pudo completar la orden.`); break; }
+      if (c.status === "failed") { avisar(c.error ? `No se pudo: ${MOTIVOS_ORDEN[String(c.error).split(":")[0]] || c.error}` : `${Aparato} no pudo completar la orden.`); break; }
     }
     if (!termino && tipo === "capture-evidence" && estado.abierto) avisar(compu ? "Pedido enviado. La foto y el audio se sacan cuando la computadora puede y te llegan por mail." : "Pedido enviado. La foto y el audio se sacan cuando el teléfono puede (en iPhone, al abrir Ojo Guard) y te llegan por mail.");
   } catch (error) {
-    avisar(error.message === "identity_required" ? "Para pedirle foto y audio a otra persona primero hay que verificar tu identidad desde la app: Configuración, Verificar mi identidad." : error.status === 409 ? "Pausó su ubicación: por ahora solo puedes hacer sonar su teléfono." : error.status === 403
+    if (error.message === "identity_required" && EN_APP && window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+      // Dentro de la app: se le avisa a la app para que ofrezca verificar ahora (la app anterior no entiende este aviso y lo ignora).
+      try { window.ReactNativeWebView.postMessage(JSON.stringify({ tipo: "verificar_identidad" })); } catch { /* sigue */ }
+    }
+    avisar(error.message === "identity_required" ? "Para pedirle foto y audio a otra persona, primero confirmamos tu identidad (una sola vez): en la app, Perfil, Verificar identidad." : error.status === 409 ? "Pausó su ubicación: por ahora solo puedes hacer sonar su teléfono." : error.status === 403
       ? (esPersona(equipo.id) ? "Solo el titular y los adultos de la familia pueden hacer esto." : "Esta acción pide confirmar tu identidad: hazla desde la pestaña Dispositivos.")
       : "No se pudo enviar la orden. Prueba de nuevo.");
   } finally {
