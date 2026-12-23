@@ -1,0 +1,2674 @@
+// Ojo Guard MS · Mapa (base v1)
+//
+// Pantalla "Mapa" del panel: todos los dispositivos en un mapa, el recorrido y
+// las paradas del elegido, y una tarjeta con sus datos y acciones.
+//
+// Está armada en tres piezas para poder crecer sin rehacerla:
+//   1. DATOS: lee lo que el panel ya usa (/api/remote/session y
+//      /api/remote/location-history). Cuando exista el modo en vivo o
+//      Familia y amigos, solo cambia esta pieza.
+//   2. PROVEEDOR DE MAPA: hoy Google Maps. Todo lo que toca google.maps vive
+//      en proveedorGoogle(); para cambiar de proveedor (o sumar funciones
+//      pagas de Google) se reemplaza esa función y el resto queda igual.
+//   3. VISTA: lista, marcadores, tarjeta, recorrido y paradas.
+//
+// No depende de app-v9.js: se engancha con su propio botón en la barra de
+// abajo y se dibuja encima del panel.
+
+const CONFIG = {
+  refrescoMs: 15000,        // cada cuánto se piden las ubicaciones con el mapa abierto
+  refrescoVivoMs: 8000,     // más seguido si algún dispositivo está "en vivo"
+  vivoMs: 2 * 60_000,       // una ubicación de hace menos de esto cuenta como "en vivo"
+  puntosRecorrido: 200,     // tope del servidor por pedido
+  paradaMetros: 120,        // radio para considerar que se quedó en el mismo lugar
+  paradaMinutos: 8,         // tiempo mínimo para marcar una parada
+  saltoMaximoMetros: 5000,  // saltos mayores entre dos puntos no suman kilómetros (GPS errático)
+  zona: "America/Argentina/Buenos_Aires",
+  zoomMaximo: 16,           // al encuadrar, no acercar más que esto (unas cuadras a la vista)
+  cercaMetros: 10,          // a esta distancia o menos de quien mira, dice "Cerca" en vez de metros
+};
+
+const DEMO = new URLSearchParams(location.search).get("demo") === "1";
+const $ = (selector, root = document) => root.querySelector(selector);
+const esc = (valor) => String(valor ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// ---------------------------------------------------------------------------
+// 1. DATOS
+// ---------------------------------------------------------------------------
+
+async function pedir(ruta, opciones = {}) {
+  const control = new AbortController();
+  const corte = setTimeout(() => control.abort(), 20_000);
+  try {
+    const respuesta = await fetch(ruta, { credentials: "include", cache: "no-store", ...opciones, signal: control.signal });
+    const cuerpo = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw Object.assign(new Error(cuerpo.error || "error"), { status: respuesta.status });
+    return cuerpo;
+  } finally {
+    clearTimeout(corte);
+  }
+}
+
+function numero(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Convierte lo que manda el servidor (teléfonos y pulseras) a un formato único. */
+function normalizarEquipos(cuenta) {
+  const equipos = [];
+  for (const d of cuenta.devices || []) {
+    if (d.approvalStatus && d.approvalStatus !== "approved") continue;
+    const ubic = d.lastLocation || {};
+    equipos.push({
+      id: String(d.id),
+      tipo: "telefono",
+      nombre: d.name || "Teléfono",
+      plataforma: d.platform || "",
+      lat: numero(ubic.latitude),
+      lng: numero(ubic.longitude),
+      precision: numero(d.accuracy ?? ubic.accuracy),
+      direccion: direccionCorta(ubic.address),
+      bateria: numero(d.battery),
+      enLinea: Boolean(d.online),
+      ubicadoEn: d.lastLocationAt || ubic.capturedAt || null,
+      vistoEn: d.lastSeenAt || null,
+      conRecorrido: true,
+    });
+  }
+  for (const w of cuenta.watches || []) {
+    const ubic = w.lastLocation || {};
+    equipos.push({
+      id: `pulsera:${w.id}`,
+      tipo: "pulsera",
+      nombre: w.name || "Pulsera",
+      plataforma: "Pulsera SOS",
+      lat: numero(ubic.latitude),
+      lng: numero(ubic.longitude),
+      precision: numero(ubic.accuracy),
+      direccion: direccionCorta(ubic.address),
+      bateria: numero(w.battery),
+      enLinea: Boolean(w.online),
+      ubicadoEn: w.lastLocationAt || ubic.capturedAt || null,
+      vistoEn: w.lastSeenAt || null,
+      conRecorrido: false,
+    });
+  }
+  return equipos;
+}
+
+const ROLES = { adulto: "ADULTO", menor: "MENOR", amigo: "AMIGO", titular: "TITULAR" };
+
+/** Personas de la familia (etapa A de Familia y amigos): se ven como un integrante más del mapa. */
+function normalizarFamilia(datos) {
+  return (datos.people || []).map((p) => {
+    const ubic = p.lastLocation || {};
+    return {
+      id: `persona:${p.id}`,
+      tipo: "persona",
+      rol: p.owner ? "titular" : p.role,
+      nombre: p.name || "Persona",
+      plataforma: "",
+      lat: numero(ubic.latitude),
+      lng: numero(ubic.longitude),
+      precision: numero(ubic.accuracy),
+      direccion: direccionCorta(ubic.address),
+      bateria: numero(p.battery),
+      enLinea: Boolean(p.online),
+      ubicadoEn: p.lastLocationAt || ubic.capturedAt || null,
+      vistoEn: p.lastSeenAt || null,
+      // Con el recorrido: quien puede darle ordenes a esa persona (ver familyLocationHistory) y mientras no tenga la ubicacion pausada.
+      conRecorrido: Boolean(p.canCommand) && !p.paused,
+      pausado: Boolean(p.paused),
+      // Cortada con el ojo (permisos): el servidor ya no manda la ubicacion; asi se dice por que no hay.
+      cortado: Boolean(p.locCut),
+      // Estado de Cuidado (SOS apagado, bateria y senal, Buen dia): solo viene si quien mira recibe el SOS de esa persona.
+      cuidado: p.cuidado || null,
+      // Menor de tu familia: puedes ubicarlo, hacerlo sonar y seguirlo en vivo (y él lo ve).
+      ordenable: Boolean(p.canCommand),
+      // De tu familia (eres el titular): le puedes cambiar el rol o quitarla.
+      gestionable: Boolean(p.canManage),
+      avisoHistorial: p.notifyHistory === true,
+      idFamilia: p.id,
+      plataforma: p.platform || "",
+      // Version de la foto de perfil de esa persona (vacia si no tiene): cambia cuando la cambia.
+      fotoV: p.photo ? String(p.photo) : "",
+    };
+  });
+}
+
+/** A qué se le pueden mandar órdenes: tus teléfonos y los menores de tu familia. */
+function puedeOrdenar(equipo) {
+  return Boolean(equipo) && (equipo.tipo === "telefono" || (equipo.tipo === "persona" && equipo.ordenable));
+}
+
+/** Las órdenes a un menor van por la ruta de familia, con el id de la persona. */
+function esPersona(id) {
+  return String(id).startsWith("persona:");
+}
+
+async function cargarEquipos() {
+  if (DEMO) { estado.invitaciones = []; if (!estado.lugares.length) estado.lugares = demoLugares(); if (!estado.sosDemoVisto) estado.sos = demoSos(); return demoEquipos(); }
+  // /family no depende de /session: se piden juntos (antes uno detras del otro).
+  const familiaP = pedir("/api/remote/family");
+  familiaP.catch(() => undefined);
+  const cuenta = await pedir("/api/remote/session");
+  if (!cuenta.authenticated) throw Object.assign(new Error("sin_sesion"), { status: 401 });
+  // La evidencia que sacaron los equipos (la misma de la pestana Evidencias): la tarjeta de cada equipo muestra la ultima.
+  estado.evidencias = Array.isArray(cuenta.evidence) ? cuenta.evidence : [];
+  const equipos = normalizarEquipos(cuenta);
+  try {
+    const familia = await familiaP;
+    estado.invitaciones = familia.invites || [];
+    estado.lugares = familia.places || [];
+    estado.alertas = familia.alerts || [];
+    estado.sos = familia.sos || [];
+    estado.nombreTitular = familia.ownerName || estado.nombreTitular;
+    return [...normalizarFamilia(familia), ...equipos];
+  } catch {
+    // Sin familia (o servidor sin esta parte todavía): el mapa sigue con los dispositivos.
+    estado.invitaciones = [];
+    return equipos;
+  }
+}
+
+async function crearInvitacion(nombre, rol, comoTeVe) {
+  if (DEMO) return { name: nombre, role: rol, ownerName: comoTeVe, code: "DEMO42", link: "https://ejemplo/unirme?codigo=DEMO42", expiresAt: new Date(Date.now() + 7 * 86400_000).toISOString() };
+  return pedir("/api/remote/family/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: nombre, role: rol, ownerName: comoTeVe }) });
+}
+
+async function quitarDeFamilia(id) {
+  if (DEMO) return;
+  await pedir("/api/remote/family/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+}
+
+// Calle y altura de un punto (OpenStreetMap, por el servidor), para elegir un lugar justo.
+async function direccionDe(punto) {
+  if (DEMO) return "Guatemala 4600, Palermo (demostración)";
+  const r = await pedir(`/api/remote/address?lat=${encodeURIComponent(punto.lat)}&lng=${encodeURIComponent(punto.lng)}`);
+  return r.address || "";
+}
+
+async function marcarSosAtendido(id) {
+  if (DEMO) { estado.sosDemoVisto = true; return; }
+  await pedir("/api/remote/family/sos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+}
+
+async function guardarAviso(datos) {
+  if (DEMO) return { alert: { ...datos, id: `demo-${Date.now()}` } };
+  return pedir("/api/remote/family/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) });
+}
+
+async function quitarAviso(id) {
+  if (DEMO) return;
+  await pedir("/api/remote/family/alerts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "delete", id }) });
+}
+
+async function guardarLugar(datos) {
+  if (DEMO) return { place: { ...datos, id: `demo-${Date.now()}`, canEdit: true } };
+  return pedir("/api/remote/family/places", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) });
+}
+
+async function quitarLugar(id) {
+  if (DEMO) return;
+  await pedir("/api/remote/family/places", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "delete", id }) });
+}
+
+async function salirDeFamilia(id) {
+  if (DEMO) return;
+  await pedir("/api/remote/family/leave", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ personId: id }) });
+}
+
+async function cambiarRol(id, rol) {
+  if (DEMO) return;
+  await pedir("/api/remote/family/role", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: rol }) });
+}
+
+// De donde se pide el historial: tus telefonos o una persona de tu familia.
+const rutaHistorial = (equipo) => (esPersona(equipo.id)
+  ? `/api/remote/family/location-history?personId=${encodeURIComponent(equipo.id.slice(8))}`
+  : `/api/remote/location-history?deviceId=${encodeURIComponent(equipo.id)}`);
+
+async function cargarRecorrido(equipo) {
+  if (!equipo.conRecorrido) return [];
+  if (DEMO) return demoRecorrido(equipo);
+  const datos = await pedir(`${rutaHistorial(equipo)}&limit=${CONFIG.puntosRecorrido}`);
+  return (datos.points || [])
+    .map((p) => ({ lat: numero(p.latitude), lng: numero(p.longitude), precision: numero(p.accuracy), direccion: direccionCorta(p.address), en: p.capturedAt }))
+    .filter((p) => p.lat !== null && p.lng !== null && p.en)
+    .sort((a, b) => new Date(a.en) - new Date(b.en));
+}
+
+// Todos los puntos de UN dia (hora de Argentina) para "Otro dia": el servidor devuelve hasta 1500 de ese dia.
+async function cargarRecorridoDia(equipo, dia) {
+  if (!equipo.conRecorrido || DEMO) return [];
+  const desde = new Date(`${dia}T00:00:00-03:00`);
+  const hasta = new Date(desde.getTime() + 86_400_000);
+  const datos = await pedir(`${rutaHistorial(equipo)}&from=${encodeURIComponent(desde.toISOString())}&to=${encodeURIComponent(hasta.toISOString())}&limit=1500`);
+  return (datos.points || [])
+    .map((p) => ({ lat: numero(p.latitude), lng: numero(p.longitude), precision: numero(p.accuracy), direccion: direccionCorta(p.address), en: p.capturedAt }))
+    .filter((p) => p.lat !== null && p.lng !== null && p.en)
+    .sort((a, b) => new Date(a.en) - new Date(b.en));
+}
+
+async function enviarOrden(equipo, tipo) {
+  if (DEMO) return { demo: true };
+  if (esPersona(equipo.id)) return pedir("/api/remote/family/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ personId: equipo.id.slice(8), type: tipo }) });
+  // Para un teléfono propio, "pedir evidencia" es la orden "capture" (la misma de Mis Equipos).
+  return pedir("/api/remote/commands", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId: equipo.id, type: tipo === "capture-evidence" ? "capture" : tipo }) });
+}
+
+async function estadoOrden(id, equipoId = "") {
+  return pedir(`${esPersona(equipoId) ? "/api/remote/family/command" : "/api/remote/commands"}?commandId=${encodeURIComponent(id)}`);
+}
+
+const FOTO_VERSIONES = "ojo_ms_fotos_equipos";
+function versionFoto(id) {
+  try { return JSON.parse(localStorage.getItem(FOTO_VERSIONES) || "{}")[id] || "1"; } catch { return "1"; }
+}
+function marcarFoto(id) {
+  try {
+    const versiones = JSON.parse(localStorage.getItem(FOTO_VERSIONES) || "{}");
+    versiones[id] = String(Date.now());
+    localStorage.setItem(FOTO_VERSIONES, JSON.stringify(versiones));
+  } catch { /* navegación privada: la foto nueva aparece al recargar */ }
+}
+
+// Foto y audio que pediste a otra persona de tu familia. Puede tardar: en iPhone se saca recién cuando la persona abre Ojo Guard.
+// El pedido se recuerda (en este teléfono o navegador) y se espera hasta una hora aunque se cierre el mapa o la tarjeta; al abrir el mapa se retoma.
+// La foto la ve solo quien la pidió (también le llega por mail).
+const FOTO_PEDIDA = "ojo_ms_fotos_pedidas";
+const VALE_PEDIDO_MS = 60 * 60_000;
+const VALE_FOTO_LISTA_MS = 7 * 24 * 3600_000;
+function pedidosDeFoto() {
+  try { return JSON.parse(localStorage.getItem(FOTO_PEDIDA) || "{}") || {}; } catch { return {}; }
+}
+function guardarPedidoDeFoto(equipoId, datos) {
+  try {
+    const todos = pedidosDeFoto();
+    if (datos) todos[equipoId] = datos; else delete todos[equipoId];
+    localStorage.setItem(FOTO_PEDIDA, JSON.stringify(todos));
+  } catch { /* navegación privada: el pedido se sigue esperando mientras el mapa esté abierto */ }
+}
+
+/** Espera la foto y el audio de un pedido (cada 3 s los primeros 2 minutos, después cada 15 s) hasta que lleguen, fallen o pase una hora. */
+async function vigilarFoto(equipoId, comandoId, desdeMs, listaDeAntes) {
+  estado.vigiladas = estado.vigiladas || new Set();
+  if (estado.vigiladas.has(comandoId)) return;
+  estado.vigiladas.add(comandoId);
+  const avisar = (texto) => mensajeTarjeta(texto, equipoId);
+  const desde = Number(desdeMs) || Date.now();
+  try {
+    for (let vuelta = 0; estado.abierto; vuelta += 1) {
+      let c = null;
+      try {
+        c = (await estadoOrden(comandoId, equipoId))?.command || null;
+      } catch (error) {
+        if (error?.status === 401) return;
+        if (error?.status === 403 || error?.status === 404) { guardarPedidoDeFoto(equipoId, null); return; }
+      }
+      if (c?.status === "executed") {
+        if (c.evidence?.front) {
+          estado.fotosPedidas = estado.fotosPedidas || {};
+          estado.fotosPedidas[equipoId] = { front: c.evidence.front, audio: c.evidence.audio, en: c.executedAt || new Date().toISOString() };
+          guardarPedidoDeFoto(equipoId, { id: comandoId, en: desde, listo: true });
+          if (!listaDeAntes) {
+            avisar("Llegaron la foto y el audio. También te los mandamos por mail.");
+            if (estado.elegido === equipoId) estado.verEvidencia = true;
+          }
+        } else {
+          guardarPedidoDeFoto(equipoId, null);
+          if (!listaDeAntes) avisar("El teléfono sacó la foto y el audio. Te llegan por mail.");
+        }
+        try { dibujar(); } catch (error) { console.error("dibujar", error); }
+        return;
+      }
+      if (c?.status === "failed") {
+        guardarPedidoDeFoto(equipoId, null);
+        if (!listaDeAntes) avisar(`No se pudo: ${MOTIVOS_CAPTURA[String(c.error || "").split(":")[0]] || "el teléfono no pudo sacar la foto."}`);
+        return;
+      }
+      if (listaDeAntes) return;
+      if (Date.now() - desde > VALE_PEDIDO_MS) {
+        guardarPedidoDeFoto(equipoId, null);
+        avisar("Pasó una hora y la foto no llegó. Podés volver a pedirla.");
+        return;
+      }
+      await new Promise((ok) => setTimeout(ok, vuelta < 40 ? 3000 : 15000));
+    }
+  } finally {
+    estado.vigiladas.delete(comandoId);
+  }
+}
+
+/** Al abrir el mapa: sigue esperando los pedidos de foto que quedaron pendientes y vuelve a traer la última foto que llegó. */
+function retomarFotosPedidas() {
+  if (DEMO) return;
+  const todos = pedidosDeFoto();
+  for (const equipoId of Object.keys(todos)) {
+    const p = todos[equipoId];
+    const vieja = Boolean(p?.listo) && Date.now() - Number(p.en) > VALE_FOTO_LISTA_MS;
+    if (!p?.id || !esPersona(equipoId) || vieja) { guardarPedidoDeFoto(equipoId, null); continue; }
+    vigilarFoto(equipoId, p.id, Number(p.en), Boolean(p.listo)).catch(() => undefined);
+  }
+}
+const SIN_FOTO_EQUIPO = (window.__ogmSinFoto = window.__ogmSinFoto || new Set());
+function fotoPerfilPropia() {
+  return `/api/remote/profile-photo?person=me&v=${Math.floor(Date.now() / 60000)}`;
+}
+function urlFoto(equipo) {
+  if (DEMO) return null;
+  // Las personas muestran su foto de perfil (la que subieron desde la app); el servidor solo la da a quien ya las ve en la lista.
+  if (equipo.tipo === "persona") return equipo.fotoV ? `/api/remote/profile-photo?person=${encodeURIComponent(equipo.idFamilia)}&v=${equipo.fotoV}` : null;
+  if (equipo.tipo !== "telefono") return null;
+  // Un celular tuyo sin foto propia muestra tu foto de perfil (la de la app). Se anota cuales no tienen foto propia para no pedirla en cada dibujo.
+  if (SIN_FOTO_EQUIPO.has(equipo.id)) return fotoPerfilPropia();
+  return `/api/remote/devices/photo?deviceId=${encodeURIComponent(equipo.id)}&v=${versionFoto(equipo.id)}`;
+}
+
+/** Achica la foto elegida a 256x256 (recorte al centro) antes de subirla. */
+function prepararFoto(archivo) {
+  return new Promise((resolver, rechazar) => {
+    const img = new Image();
+    const url = URL.createObjectURL(archivo);
+    img.onload = () => {
+      const lado = Math.min(img.naturalWidth, img.naturalHeight);
+      const lienzo = document.createElement("canvas");
+      lienzo.width = 256; lienzo.height = 256;
+      lienzo.getContext("2d").drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 256, 256);
+      URL.revokeObjectURL(url);
+      resolver(lienzo.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rechazar(new Error("imagen_invalida")); };
+    img.src = url;
+  });
+}
+
+async function subirFoto(equipo, archivo) {
+  const image = await prepararFoto(archivo);
+  await pedir("/api/remote/devices/photo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId: equipo.id, image }) });
+  marcarFoto(equipo.id);
+}
+
+// ---------------------------------------------------------------------------
+// Cálculos sobre el recorrido
+// ---------------------------------------------------------------------------
+
+// Si el equipo esta dentro de un lugar guardado (estado.lugares: Casa, Trabajo...), la tarjeta dice "En <lugar>" y no el numero de calle que adivina el sistema de direcciones
+// (cruza de vereda con 10-20 m de error; 19/11/2026: "Ugarteche 3154" con la casa en el 3157). El nombre del lugar puede llevar la direccion real. Igual que en Dispositivos. Solo texto.
+function textoLugarGuardado(equipo) {
+  if (!equipo || equipo.lat === null || equipo.lat === undefined || equipo.lng === null || equipo.lng === undefined) return "";
+  let mejor = null;
+  for (const lugar of estado.lugares || []) {
+    const lt = Number(lugar.latitude), ln = Number(lugar.longitude), radio = Number(lugar.radius);
+    if (!Number.isFinite(lt) || !Number.isFinite(ln) || !Number.isFinite(radio) || !String(lugar.name || "").trim()) continue;
+    const distancia = metros({ lat: equipo.lat, lng: equipo.lng }, { lat: lt, lng: ln });
+    if (distancia <= radio && (!mejor || distancia < mejor.distancia)) mejor = { nombre: String(lugar.name).trim().slice(0, 40), distancia };
+  }
+  return mejor ? `En ${mejor.nombre}` : "";
+}
+
+function metros(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function kilometros(puntos) {
+  let total = 0;
+  for (let i = 1; i < puntos.length; i += 1) {
+    const d = metros(puntos[i - 1], puntos[i]);
+    if (d < CONFIG.saltoMaximoMetros) total += d;
+  }
+  return total / 1000;
+}
+
+/**
+ * Agrupa puntos seguidos que quedan cerca: si duran lo suficiente, es una parada.
+ * Telefonos que mandan pocos puntos (iPhone: con el telefono quieto iOS no manda nada hasta que se mueve ~150 m): un punto suelto
+ * seguido, mucho despues, de otro punto lejano al que se llego despacio (3 km/h o menos) cuenta como una parada hasta ese segundo punto.
+ */
+function paradas(puntos) {
+  const lista = [];
+  let grupo = [];
+  const cerrar = (siguiente) => {
+    if (!grupo.length) return;
+    const centro = { lat: grupo.reduce((s, p) => s + p.lat, 0) / grupo.length, lng: grupo.reduce((s, p) => s + p.lng, 0) / grupo.length };
+    const desde = new Date(grupo[0].en);
+    let hasta = new Date(grupo[grupo.length - 1].en);
+    if (siguiente) {
+      const hastaSiguiente = new Date(siguiente.en);
+      const horas = (hastaSiguiente - hasta) / 3_600_000;
+      if ((hastaSiguiente - desde) / 60_000 >= CONFIG.paradaMinutos && horas > 0 && metros(centro, siguiente) / 1000 / horas <= 3) hasta = hastaSiguiente;
+    }
+    const minutos = (hasta - desde) / 60_000;
+    if (minutos < CONFIG.paradaMinutos) return;
+    lista.push({ lat: centro.lat, lng: centro.lng, desde, hasta, minutos: Math.round(minutos), direccion: grupo.find((p) => p.direccion)?.direccion || "" });
+  };
+  for (const punto of puntos) {
+    if (!grupo.length) { grupo = [punto]; continue; }
+    const centro = { lat: grupo.reduce((s, p) => s + p.lat, 0) / grupo.length, lng: grupo.reduce((s, p) => s + p.lng, 0) / grupo.length };
+    if (metros(centro, punto) <= CONFIG.paradaMetros) grupo.push(punto);
+    else { cerrar(punto); grupo = [punto]; }
+  }
+  cerrar();
+  return lista;
+}
+
+function inicioDeHoy() {
+  const partes = new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return new Date(`${partes}T00:00:00-03:00`);
+}
+
+function filtrarPorRango(puntos, rango) {
+  const desde = rango === "vivo" ? new Date(Date.now() - 2 * 3600_000) : rango === "hoy" ? inicioDeHoy() : new Date(Date.now() - 7 * 86400_000);
+  return puntos.filter((p) => new Date(p.en) >= desde);
+}
+
+// ---------------------------------------------------------------------------
+// Textos
+// ---------------------------------------------------------------------------
+
+/**
+ * "3702, Cerviño, Palermo Botánico, Palermo, Buenos Aires, Comuna 14, ..." -> "Cerviño 3702, Palermo Botánico".
+ * Se queda con calle, número y barrio; saca provincia, comuna, código postal y país.
+ */
+function direccionCorta(texto) {
+  const partes = String(texto || "").split(",").map((p) => p.trim()).filter(Boolean);
+  if (!partes.length) return "";
+  if (/^\d+[a-z]?$/i.test(partes[0]) && partes[1]) partes.splice(0, 2, `${partes[1]} ${partes[0]}`);
+  else if (partes[1] && /^\d+[a-z]?$/i.test(partes[1])) partes.splice(0, 2, `${partes[0]} ${partes[1]}`);
+  const sobra = /^(argentina|buenos aires|ciudad aut[oó]noma de buenos aires|caba|comuna \d+|[a-z]\d{4}[a-z]{3}|\d{4})$/i;
+  const utiles = partes.filter((p, i) => i === 0 || !sobra.test(p));
+  const resultado = utiles.slice(0, 2);
+  const parecidos = (x, y) => x.toLowerCase().includes(y.toLowerCase()) || y.toLowerCase().includes(x.toLowerCase());
+  if (utiles[2] && utiles[1] && !parecidos(utiles[2], utiles[1]) && resultado.join(", ").length < 34) resultado.push(utiles[2]);
+  return resultado.join(", ");
+}
+
+const horaCorta = (fecha) => new Intl.DateTimeFormat("es-AR", { timeZone: CONFIG.zona, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(fecha));
+const diaCorto = (fecha) => new Intl.DateTimeFormat("es-AR", { timeZone: CONFIG.zona, day: "numeric", month: "short" }).format(new Date(fecha));
+
+function haceCuanto(fecha) {
+  if (!fecha) return "sin ubicación";
+  const s = Math.max(0, (Date.now() - new Date(fecha).getTime()) / 1000);
+  if (s < 60) return `hace ${Math.max(1, Math.round(s))} s`;
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  return `${diaCorto(fecha)} ${horaCorta(fecha)}`;
+}
+
+/** Distancia desde donde está quien mira el panel. A 10 m o menos dice "Cerca": el GPS no distingue menos que eso. */
+function textoDistancia(m) {
+  if (m === null || !Number.isFinite(m)) return "";
+  if (m <= CONFIG.cercaMetros) return "Cerca de vos";
+  if (m < 100) return `${Math.round(m)} m`;
+  if (m < 1000) return `${Math.round(m / 10) * 10} m`;
+  if (m < 100_000) return `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+  return `${Math.round(m / 1000)} km`;
+}
+
+function distanciaA(equipo) {
+  if (!estado.yo || !equipo || equipo.lat === null) return null;
+  return metros(estado.yo, equipo);
+}
+
+const ICONO_SONAR = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const ICONO_LUGAR = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg>';
+const ICONO_INVITAR = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="10" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 19c.7-3.6 3.3-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.2M18 13v6M15 16h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+/** Marca del equipo, para no confundir dos teléfonos que se llaman igual ("Mi teléfono"). */
+function marcaDe(equipo) {
+  if (!equipo || equipo.tipo === "pulsera") return "";
+  const p = String(equipo.plataforma || "").toLowerCase();
+  const marca = /android/.test(p) ? "Android" : /ios|iphone|ipad/.test(p) ? "iPhone" : /windows/.test(p) ? "Windows" : /mac/.test(p) ? "Mac" : "";
+  // Si el nombre ya lo dice (por ejemplo "LB iPhone"), no se repite.
+  return marca && !String(equipo.nombre || "").toLowerCase().includes(marca.toLowerCase()) ? marca : "";
+}
+
+/** En la lista lateral (angosta) la marca va como una etiqueta chica, para que no se corte el nombre. */
+function chipMarca(equipo) {
+  const marca = marcaDe(equipo);
+  return marca ? `<u class="ogm-rol ogm-chip-marca">${marca.toUpperCase()}</u>` : "";
+}
+
+/** El nombre con la marca en gris al lado: "Mi teléfono · Android". */
+function nombreHtml(equipo) {
+  const marca = marcaDe(equipo);
+  return `${esc(equipo.nombre)}${marca ? `<span class="ogm-marca"> · ${marca}</span>` : ""}`;
+}
+
+function etiquetaRol(equipo) {
+  return equipo.tipo === "persona" && ROLES[equipo.rol] ? `<u class="ogm-rol">${ROLES[equipo.rol]}</u>` : "";
+}
+
+const ICONO_DETENER = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
+
+const ICONO_UBICAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const ICONO_EVIDENCIA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13.6" r="3.3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const ICONO_LLEGAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 3.8 10.6l6.4 2.4 2.4 6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+const ICONO_VIVO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8M4.6 4.6a10.4 10.4 0 0 0 0 14.8M19.4 4.6a10.4 10.4 0 0 1 0 14.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+/** Botón chico de sonido para la lista (como en Buscar de Apple). */
+function botonSonar(equipo) {
+  if (!puedeOrdenar(equipo)) return "";
+  const sonando = estado.sonando?.id === equipo.id && Date.now() < estado.sonando.hasta;
+  return `<button type="button" class="ogm-sonar${sonando ? " on" : ""}" data-accion="${sonando ? "stop-ring" : "alarm"}" data-equipo="${esc(equipo.id)}" title="${sonando ? "Detener sonido" : "Hacer sonar"}" aria-label="${sonando ? "Detener sonido" : "Hacer sonar"} ${esc(equipo.nombre)}${marcaDe(equipo) ? ` (${marcaDe(equipo)})` : ""}">${sonando ? ICONO_DETENER : ICONO_SONAR}</button>`;
+}
+
+/** Ubicacion solo aproximada (por internet): margen de error de 1500 m o mas. No se muestra como un punto exacto. */
+function ubicacionAproximada(e) {
+  return e.lat !== null && Number.isFinite(e.precision) && e.precision > 1500;
+}
+
+function estadoDe(equipo) {
+  if (equipo.pausado) return { clase: "off", texto: "Ubicación pausada" };
+  if (equipo.cortado) return { clase: "off", texto: "Dejó de compartir su ubicación" };
+  const edad = equipo.ubicadoEn ? Date.now() - new Date(equipo.ubicadoEn).getTime() : Infinity;
+  if (edad <= CONFIG.vivoMs) return { clase: "vivo", texto: ubicacionAproximada(equipo) ? "Conectada" : "En vivo" };
+  // "Sin conexión" solo si tampoco dio señales de vida en 3 horas: una app abierta aunque el teléfono esté quieto cuenta como señal.
+  const visto = equipo.vistoEn ? Date.now() - new Date(equipo.vistoEn).getTime() : Infinity;
+  if (!equipo.enLinea && edad > 3 * 3600_000 && visto > 3 * 3600_000) return { clase: "off", texto: "Sin conexión" };
+  return { clase: "", texto: "" };
+}
+
+function iniciales(nombre) {
+  const palabras = String(nombre || "?").split(/\s+/).filter((w) => w && !/^(de|del|la|el|los|las)$/i.test(w));
+  return (palabras.length > 1 ? palabras[0][0] + palabras[palabras.length - 1][0] : (palabras[0] || "?")[0]).toUpperCase();
+}
+
+const DIBUJO_CELULAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M10.5 18.2h3"/></svg>';
+const DIBUJO_COMPU = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M2.5 19h19"/></svg>';
+const DIBUJO_RELOJ = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="7" width="9" height="10" rx="2.8"/><path d="M9.4 7l.7-4h3.8l.7 4M9.4 17l.7 4h3.8l.7-4"/></svg>';
+
+/** El dibujo de lo que es el equipo (celular, compu, reloj o pulsera); las personas llevan su inicial. Si tiene foto, la foto va encima. */
+function dibujoDe(equipo) {
+  if (equipo.tipo === "persona") return "";
+  const texto = `${equipo.plataforma} ${equipo.nombre}`;
+  if (equipo.tipo === "pulsera" || /reloj|watch|pulsera/i.test(texto)) return DIBUJO_RELOJ;
+  if (/windows|mac ?os|macbook|linux|computadora|notebook|\bpc\b/i.test(texto)) return DIBUJO_COMPU;
+  return DIBUJO_CELULAR;
+}
+
+/** Si la foto del equipo no esta: en un celular se prueba con la foto de perfil de la cuenta; si tampoco esta, se saca la imagen y queda el dibujo. */
+function errorFoto(equipo, dibujo) {
+  if (equipo.tipo === "telefono" && dibujo === DIBUJO_CELULAR && !SIN_FOTO_EQUIPO.has(equipo.id)) {
+    return `window.__ogmSinFoto.add(${JSON.stringify(equipo.id)});this.onerror=function(){this.remove()};this.src=${JSON.stringify(fotoPerfilPropia())}`;
+  }
+  return "this.remove()";
+}
+
+function avatarHtml(equipo, clase = "") {
+  const foto = urlFoto(equipo);
+  const dibujo = dibujoDe(equipo);
+  // Una persona: una sola letra (con dos, "LB iPhone" decia "LI" y no se entendia).
+  const letras = equipo.tipo === "persona" ? iniciales(equipo.nombre).charAt(0) : iniciales(equipo.nombre);
+  return `<span class="ogm-av ${clase}${dibujo ? " ogm-av-dibujo" : ""}"><span>${dibujo || esc(letras)}</span>${foto ? `<img src="${esc(foto)}" alt="" onerror="${esc(errorFoto(equipo, dibujo))}">` : ""}</span>`;
+}
+
+// ---------------------------------------------------------------------------
+// 2. PROVEEDOR DE MAPA (Google Maps)
+// ---------------------------------------------------------------------------
+
+const ESTILO_OSCURO = [
+  { elementType: "geometry", stylers: [{ color: "#16181c" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#8f8a7c" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#111214" }] },
+  { featureType: "administrative", elementType: "geometry", stylers: [{ visibility: "off" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.park", stylers: [{ visibility: "on" }] },
+  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#17241c" }] },
+  { featureType: "poi.park", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a2d33" }] },
+  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#34373e" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#4a4130" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0c1a24" }] },
+];
+const ESTILO_CLARO = [
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.park", stylers: [{ visibility: "on" }] },
+  { featureType: "poi.park", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+];
+
+function esperarGoogle(maxMs = 15000) {
+  return new Promise((resolver, rechazar) => {
+    const inicio = Date.now();
+    const mirar = () => {
+      if (window.google?.maps?.Map && window.google.maps.OverlayView) return resolver(window.google.maps);
+      if (Date.now() - inicio > maxMs) { diag("google_no_cargo"); return rechazar(new Error("google_maps_no_cargo")); }
+      setTimeout(mirar, 200);
+    };
+    mirar();
+  });
+}
+
+/**
+ * Todo lo que sabe de Google Maps está aquí. La vista solo usa estos métodos:
+ * marcador, quitarMarcador, recorrido, paradas, precision, encuadrar,
+ * centrar, acercar, capa y tema.
+ */
+async function proveedorGoogle(contenedor, temaInicial) {
+  const g = await esperarGoogle();
+  diag("google_listo");
+  class Marcador extends g.OverlayView {
+    constructor(posicion, elemento) { super(); this.posicion = posicion; this.elemento = elemento; }
+    onAdd() { this.getPanes().overlayMouseTarget.appendChild(this.elemento); g.OverlayView.preventMapHitsAndGesturesFrom?.(this.elemento); }
+    draw() {
+      const p = this.getProjection()?.fromLatLngToDivPixel(this.posicion);
+      if (!p) return;
+      this.elemento.style.left = `${p.x}px`;
+      this.elemento.style.top = `${p.y}px`;
+    }
+    onRemove() { this.elemento.remove(); }
+    mover(posicion) { this.posicion = posicion; this.draw(); }
+  }
+  const mapa = new g.Map(contenedor, {
+    center: { lat: -34.6037, lng: -58.3816 },
+    zoom: 13,
+    disableDefaultUI: true,
+    gestureHandling: "greedy",
+    clickableIcons: false,
+    // Mapa vectorial (con el Map ID de Ojo Guard): se gira con dos dedos. Con Map ID el "styles" del codigo no vale: el modo claro o noche lo pone Google.
+    mapId: "1b7239dd38bbcc4a7271dd0d",
+    renderingType: g.RenderingType?.VECTOR,
+    headingInteractionEnabled: true,
+    tiltInteractionEnabled: false,
+    colorScheme: temaInicial === "claro" ? g.ColorScheme?.LIGHT : g.ColorScheme?.DARK,
+    backgroundColor: temaInicial === "claro" ? "#f2efe9" : "#16181c",
+  });
+  diag("mapa_creado");
+  g.event.addListenerOnce(mapa, "tilesloaded", () => diag("tiles_cargados"));
+  const marcadores = new Map();
+  let lineas = [], marcasParada = [], circulo = null, dibujosLugar = [], claveLugares = "";
+  // Overlay vacío: solo sirve para convertir coordenadas a pixeles de pantalla.
+  const proyector = new g.OverlayView();
+  proyector.onAdd = () => {};
+  proyector.draw = () => {};
+  proyector.onRemove = () => {};
+  proyector.setMap(mapa);
+  const pos = (p) => new g.LatLng(p.lat, p.lng);
+  // Brujula: aparece cuando el mapa esta girado (con dos dedos) y al tocarla vuelve a mirar al norte.
+  const brujula = document.createElement("button");
+  brujula.type = "button";
+  brujula.className = "ogm-brujula hidden";
+  brujula.title = "Volver al norte";
+  brujula.setAttribute("aria-label", "Volver al norte");
+  brujula.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l4 9.5H8z" fill="#e0806a"/><path d="M12 21.5l-4-9.5h8z" fill="currentColor" opacity="0.5"/></svg>';
+  brujula.addEventListener("click", () => mapa.setHeading(0));
+  // Mapa/Satelite pasa a ser un icono en la columna de botones de arriba (en la app), para no tapar el mapa. La brujula va con el.
+  const columnaBotones = $(".ogm-ctrl");
+  const cajaCapas = $(".ogm-capas");
+  if (EN_APP && columnaBotones && cajaCapas && !columnaBotones.contains(cajaCapas)) {
+    columnaBotones.appendChild(cajaCapas);
+    cajaCapas.querySelectorAll("[data-capa]").forEach((b) => {
+      b.title = b.dataset.capa === "satelite" ? "Ver el mapa en satélite" : "Ver el mapa normal";
+      b.setAttribute("aria-label", b.title);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3.5l8.5 4.7-8.5 4.7-8.5-4.7z"/><path d="M3.5 12.4l8.5 4.7 8.5-4.7"/><path d="M3.5 16.4l8.5 4.7 8.5-4.7" opacity="0.55"/></svg>';
+    });
+  }
+  ($(".ogm-capas") || $("#og-mapa") || contenedor.parentElement || document.body).appendChild(brujula);
+  mapa.addListener("heading_changed", () => {
+    const giro = mapa.getHeading() || 0;
+    brujula.classList.toggle("hidden", Math.abs(giro) < 0.5 || Math.abs(giro) > 359.5);
+    brujula.firstElementChild.style.transform = `rotate(${-giro}deg)`;
+  });
+  return {
+    marcador(id, punto, elemento) {
+      const actual = marcadores.get(id);
+      if (actual && actual.elemento === elemento) { actual.mover(pos(punto)); return; }
+      actual?.setMap(null);
+      const nuevo = new Marcador(pos(punto), elemento);
+      nuevo.setMap(mapa);
+      marcadores.set(id, nuevo);
+    },
+    quitarMarcador(id) { marcadores.get(id)?.setMap(null); marcadores.delete(id); },
+    idsMarcadores() { return [...marcadores.keys()]; },
+    recorrido(puntos) {
+      lineas.forEach((l) => l.setMap(null));
+      lineas = [];
+      if (puntos.length < 2) return;
+      const camino = puntos.map(pos);
+      lineas.push(new g.Polyline({ map: mapa, path: camino, strokeColor: "#d9b24c", strokeOpacity: 0.3, strokeWeight: 10, clickable: false }));
+      lineas.push(new g.Polyline({ map: mapa, path: camino, strokeColor: "#f0c75a", strokeOpacity: 1, strokeWeight: 3.5, clickable: false }));
+    },
+    paradas(lista, crearElemento) {
+      marcasParada.forEach((m) => m.setMap(null));
+      marcasParada = lista.map((parada) => {
+        const m = new Marcador(pos(parada), crearElemento(parada));
+        m.setMap(mapa);
+        return m;
+      });
+    },
+    precision(punto, radio) {
+      circulo?.setMap(null);
+      circulo = null;
+      if (!punto || !radio) return;
+      circulo = new g.Circle({ map: mapa, center: pos(punto), radius: radio, fillColor: "#d9b24c", fillOpacity: 0.12, strokeColor: "#d9b24c", strokeOpacity: 0.45, strokeWeight: 1, clickable: false });
+    },
+    encuadrar(puntos, margen = 80) {
+      if (!puntos.length) return;
+      if (puntos.length === 1) { mapa.setCenter(pos(puntos[0])); mapa.setZoom(CONFIG.zoomMaximo); return; }
+      const limites = new g.LatLngBounds();
+      puntos.forEach((p) => limites.extend(pos(p)));
+      mapa.fitBounds(limites, margen);
+      // Con dispositivos muy juntos, fitBounds acerca hasta ver la vereda: se limita.
+      g.event.addListenerOnce(mapa, "idle", () => { if ((mapa.getZoom() || 0) > CONFIG.zoomMaximo) mapa.setZoom(CONFIG.zoomMaximo); });
+    },
+    // Lugares de la familia: un círculo y el nombre en el centro. Solo se redibujan si cambiaron.
+    lugares(lista, crearEtiqueta) {
+      const clave = JSON.stringify(lista.map((l) => [l.id, l.latitude, l.longitude, l.radius, l.name]));
+      if (clave === claveLugares) return;
+      claveLugares = clave;
+      dibujosLugar.forEach((d) => d.setMap(null));
+      dibujosLugar = [];
+      for (const l of lista) {
+        const centro = pos({ lat: l.latitude, lng: l.longitude });
+        dibujosLugar.push(new g.Circle({ map: mapa, center: centro, radius: l.radius, fillColor: "#7fa9cc", fillOpacity: 0.08, strokeColor: "#7fa9cc", strokeOpacity: 0.8, strokeWeight: 1.5, clickable: false }));
+        const etiqueta = new Marcador(centro, crearEtiqueta(l));
+        etiqueta.setMap(mapa);
+        dibujosLugar.push(etiqueta);
+      }
+    },
+    centroDelMapa() { const c = mapa.getCenter(); return c ? { lat: c.lat(), lng: c.lng() } : null; },
+    // Dentro de la app la lista o la tarjeta de abajo tapan parte del mapa: la persona queda en el medio de lo que se ve, no detrás de la tarjeta.
+    centrar(punto, zoom) {
+      let destino = pos(punto);
+      try {
+        const tapa = EN_APP ? alturaDeAbajo() : 0;
+        const proy = tapa > 0 ? mapa.getProjection() : null;
+        if (proy) {
+          const escala = Math.pow(2, zoom || mapa.getZoom() || 13);
+          // Con el mapa girado, "arriba de la pantalla" no es el norte: el desplazamiento se gira igual que el mapa.
+          const giro = ((mapa.getHeading() || 0) * Math.PI) / 180;
+          const mueve = tapa / 2 / escala;
+          const p = proy.fromLatLngToPoint(destino);
+          destino = proy.fromPointToLatLng(new g.Point(p.x - Math.sin(giro) * mueve, p.y + Math.cos(giro) * mueve));
+        }
+      } catch (falla) {
+        destino = pos(punto);
+      }
+      // En el mapa vectorial, panTo + setZoom seguidos se pisan (el zoom queda puesto en el centro viejo): si cambia el zoom, la camara se mueve de una vez.
+      if (zoom && zoom !== mapa.getZoom()) {
+        if (typeof mapa.moveCamera === "function") mapa.moveCamera({ center: destino, zoom });
+        else { mapa.setZoom(zoom); mapa.setCenter(destino); }
+      } else mapa.panTo(destino);
+    },
+    acercar(paso) { mapa.setZoom((mapa.getZoom() || 13) + paso); },
+    capa(nombre) { mapa.setMapTypeId(nombre === "satelite" ? "hybrid" : "roadmap"); },
+    tema(nombre) { mapa.setOptions({ colorScheme: nombre === "claro" ? g.ColorScheme?.LIGHT : g.ColorScheme?.DARK, backgroundColor: nombre === "claro" ? "#f2efe9" : "#16181c" }); },
+    redibujar() { g.event.trigger(mapa, "resize"); },
+    alTocarMapa(accion) { mapa.addListener("click", accion); },
+    alArrastrar(accion) { mapa.addListener("dragstart", accion); },
+    alQuieto(accion) { mapa.addListener("idle", accion); },
+    alCambiarZoom(accion) { let espera; mapa.addListener("zoom_changed", () => { clearTimeout(espera); espera = setTimeout(accion, 250); }); },
+    aPixel(punto) {
+      const proy = proyector.getProjection();
+      return proy ? proy.fromLatLngToContainerPixel(pos(punto)) : null;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. VISTA
+// ---------------------------------------------------------------------------
+
+const estado = {
+  abierto: false,
+  equipos: [],
+  elegido: null,
+  rango: "vivo",
+  recorrido: [],
+  proveedor: null,
+  encuadrado: false,
+  temporizador: null,
+  ultimoRecorrido: 0,
+  elementosMarcador: new Map(),
+  vivo: null,           // { id, seguir, texto, renovador } mientras se sigue un teléfono en vivo
+  yo: null,             // { lat, lng, precision }: dónde está quien mira el panel (si dio permiso)
+  invitaciones: [],     // invitaciones a la familia que todavía nadie usó
+  lugares: [],          // tus lugares guardados (Casa, Colegio): atajos para armar un aviso rápido
+  sos: [],              // SOS activos que te llegaron: { id, personId, personName, createdAt, location }
+  alertas: [],          // avisos que armaste: { id, personId, targetName, name, latitude, longitude, radius, onArrive, frequency }
+  borradorAviso: null,  // el aviso que se está armando mientras se elige un punto en el mapa
+  eligiendoLugar: false, // mientras se mueve el mapa para elegir dónde va un lugar nuevo
+  dialogo: null,        // { paso: "datos" | "listo", nombre, rol, invitacion, error }
+  miReloj: null,
+  sonando: null,        // { id, hasta } mientras la alarma del teléfono puede estar sonando
+  mensajeOrden: null,   // { id, texto }: último resultado de Ubicar / Hacer sonar / Detener
+  mensajeVivo: "",
+  nombreTitular: "",    // cómo te ven en su mapa las personas que invitas (el último que usaste)
+};
+
+const temaActual = () => (document.documentElement.getAttribute("data-theme") === "light" ? "claro" : "oscuro");
+
+// Dentro de la app (?app=mapa) el mapa se ve como Buscar de Apple: abajo la lista de personas y equipos y, al elegir uno, su tarjeta compacta.
+const EN_APP = document.documentElement.classList.contains("app-mapa");
+// Diagnostico (solo dentro de la app): la pagina avisa al servidor como va la carga del mapa; se ve con `wrangler tail`. No guarda nada.
+const DIAG_T0 = Date.now();
+function diag(evento, dato) {
+  if (!EN_APP) return;
+  try {
+    const memoria = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
+    navigator.sendBeacon("/api/remote/mapa-diag", new Blob([JSON.stringify({ evento, ms: Date.now() - DIAG_T0, dato: String(dato ?? "").slice(0, 200), memMB: memoria })], { type: "application/json" }));
+  } catch { /* sigue */ }
+}
+if (EN_APP) {
+  window.addEventListener("error", (e) => diag("error", `${e.message} ${(e.filename || "").split("/").pop()}:${e.lineno}`));
+  window.addEventListener("unhandledrejection", (e) => diag("promesa", e.reason?.message ?? e.reason));
+  window.gm_authFailure = () => diag("google_clave_rechazada");
+  document.addEventListener("visibilitychange", () => diag("visibilidad", document.visibilityState));
+  diag("pagina_inicio", navigator.userAgent.slice(0, 120));
+  let vivo = 0;
+  const relojDiag = setInterval(() => { vivo += 1; diag("vivo", vivo); if (vivo >= 12) clearInterval(relojDiag); }, 5000);
+}
+
+function construir() {
+  const raiz = document.createElement("section");
+  raiz.id = "og-mapa";
+  // En la app la lista de abajo empieza plegada en una fila (se abre tocándola); en la compu sigue abierta como siempre.
+  raiz.className = EN_APP ? "ogm hidden ogm-plegada" : "ogm hidden";
+  raiz.setAttribute("aria-label", "Mapa de dispositivos");
+  raiz.innerHTML = `
+    <aside class="ogm-lado">
+      <button type="button" class="ogm-asa-lista" data-accion="cerrar-tarjeta" aria-label="Plegar o desplegar la lista"></button>
+      <p class="ogm-ceja">OJO GUARD MS · MAPA</p>
+      <h2>Tus dispositivos</h2>
+      <div class="ogm-pestanas" role="group" aria-label="Personas o dispositivos"><button type="button" data-lista="personas" class="on">Personas</button><button type="button" data-lista="dispositivos">Dispositivos</button></div>
+      <p class="ogm-sub" data-ogm="resumen">Cargando ubicaciones…</p>
+      <button type="button" class="ogm-invitar" data-ogm="invitar">${ICONO_INVITAR}<span class="ogm-largo">Invitar a la familia</span><span class="ogm-corto">Sumar</span></button>
+      <ul class="ogm-lista" data-ogm="lista"></ul>
+      <div data-ogm="invitaciones"></div>
+      <div data-ogm="lugares"></div>
+      <p class="ogm-nota">Las ubicaciones se actualizan solas mientras el mapa está abierto.</p>
+    </aside>
+    <div class="ogm-zona">
+      <div class="ogm-lienzo" data-ogm="lienzo"></div>
+      <div class="ogm-mira hidden" data-ogm="mira" aria-hidden="true"></div>
+      <div class="ogm-elegir hidden" data-ogm="elegir">
+        <p>Mueve el mapa hasta que la mira quede sobre el lugar y toca «Elegir este punto».</p>
+        <p class="ogm-elegir-dir">${ICONO_LUGAR}<span data-ogm="elegir-dir">Buscando la dirección…</span></p>
+        <div><button type="button" class="oro" data-accion="lugar-aca">Elegir este punto</button><button type="button" data-accion="lugar-cancelar">Cancelar</button></div>
+      </div>
+      <div class="ogm-aviso hidden" data-ogm="aviso"></div>
+      <div class="ogm-sos hidden" data-ogm="sos" role="alert"></div>
+      <div class="ogm-seg" role="group" aria-label="Qué recorrido mostrar">
+        <button type="button" data-rango="vivo" class="on"><i></i>En vivo</button>
+        <button type="button" data-rango="hoy">Hoy</button>
+        <button type="button" data-rango="semana">7 días</button>
+        <button type="button" data-rango="dia">Elegir día</button>
+      </div>
+      <style id="ogm-tarjeta-css">@media (min-width:900px){#og-mapa .ogm-tarjeta{box-sizing:border-box;max-height:calc(100% - 240px)}}</style>
+      <style id="ogm-dia-css">/*v3*/#og-mapa .ogm-aviso{width:max-content;box-sizing:border-box;max-width:calc(100% - 24px)}@media (max-width:899px){#og-mapa .ogm-aviso{left:12px;transform:none;max-width:calc(100% - 124px);text-align:left}}#og-mapa .ogm-dia,#og-mapa .ogm-dia *{box-sizing:border-box}#og-mapa .ogm-dia{position:absolute;z-index:3;top:72px;left:18px;display:grid;grid-template-columns:32px 122px 32px;align-items:center;gap:0 2px;padding:3px;background:var(--ogm-panel);border:1px solid var(--ogm-linea);border-radius:14px;box-shadow:var(--ogm-sombra);width:max-content;max-width:calc(100% - 96px)}#og-mapa .ogm-dia.hidden{display:none}#og-mapa .ogm-dia button{flex:none;width:32px;height:30px;padding:0;border-radius:10px;font-size:1.15rem;line-height:1;color:var(--ogm-oro-vivo)}#og-mapa .ogm-dia input{flex:none;width:122px;min-width:0;height:30px;padding:0 4px;border-radius:10px;border:1px solid var(--ogm-linea);background:transparent;color:var(--ogm-texto);font:inherit;font-size:.78rem;color-scheme:dark light}#og-mapa .ogm-dia-txt{grid-column:1/-1;font-size:.72rem;line-height:1.15;color:var(--ogm-suave);padding:1px 6px 2px}#og-mapa .ogm-dia-txt:empty{display:none}@media (max-width:899px){#og-mapa .ogm-dia{top:calc(max(12px, env(safe-area-inset-top)) + 50px);left:6px;max-width:calc(100% - 106px)}#og-mapa .ogm-seg{left:6px;padding:3px;max-width:calc(100% - 66px);overflow-x:auto;scrollbar-width:none}#og-mapa .ogm-seg::-webkit-scrollbar{display:none}#og-mapa .ogm-seg button{padding:7px 5px;font-size:.7rem;gap:3px;white-space:nowrap;flex:none}#og-mapa .ogm-seg i{width:6px;height:6px;box-shadow:0 0 0 3px color-mix(in srgb, var(--ogm-vivo) 22%, transparent)}}#og-mapa .ogm-aviso-hist{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px;margin:8px 0;border:1px solid var(--ogm-linea);border-radius:12px;background:transparent;color:var(--ogm-texto)}#og-mapa .ogm-aviso-hist i{flex:none;width:22px;height:22px;border:2px solid var(--ogm-oro-vivo);border-radius:6px;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--ogm-oro-vivo)}#og-mapa .ogm-aviso-hist.on i{background:var(--ogm-oro-fondo)}#og-mapa .ogm-aviso-hist strong{display:block;font-size:.9rem}#og-mapa .ogm-aviso-hist small{display:block;font-size:.76rem;color:var(--ogm-suave);margin-top:2px}</style>
+      <div class="ogm-dia hidden" data-ogm="dia-barra">
+        <button type="button" data-accion="dia-ant" aria-label="Día anterior">‹</button>
+        <input type="date" data-ogm="dia-fecha" aria-label="Elegir el día">
+        <button type="button" data-accion="dia-sig" aria-label="Día siguiente">›</button>
+        <span class="ogm-dia-txt" data-ogm="dia-txt"></span>
+      </div>
+      <div class="ogm-ctrl">
+        <button type="button" data-ogm="mas" aria-label="Acercar">+</button>
+        <button type="button" data-ogm="menos" aria-label="Alejar">−</button>
+        <button type="button" data-ogm="centrar" aria-label="Ver todos" class="oro">◎</button>
+        <button type="button" data-ogm="invitar" aria-label="Invitar a la familia" class="solo-celular">${ICONO_INVITAR}</button>
+      </div>
+      <div class="ogm-capas" role="group" aria-label="Tipo de mapa">
+        <button type="button" data-capa="mapa" class="on">Mapa</button>
+        <button type="button" data-capa="satelite">Satélite</button>
+      </div>
+      <div class="ogm-tarjeta hidden" data-ogm="tarjeta"></div>
+    </div>
+    <div class="ogm-dialogo hidden" data-ogm="dialogo" role="dialog" aria-modal="true" aria-label="Invitar a la familia"></div>
+    <input type="file" accept="image/*" class="hidden" data-ogm="archivo">`;
+  document.body.appendChild(raiz);
+
+  // Tocar o arrastrar el mapa (o cualquier otra cosa menos el boton circulo) hace que el proximo toque del boton vuelva a llevarte a tu ubicacion.
+  raiz.addEventListener("pointerdown", (evento) => { if (!evento.target.closest("[data-ogm=centrar]")) estado.enMi = false; });
+  raiz.addEventListener("change", (evento) => {
+    const campo = evento.target.closest?.('[data-ogm="dia-fecha"]');
+    if (campo && /^\d{4}-\d{2}-\d{2}$/.test(campo.value) && campo.value <= hoyTexto()) cambiarDia(campo.value);
+  });
+  raiz.addEventListener("click", (evento) => {
+    // Si se mantuvo el dedo sobre un botón para leer qué hace, al soltar no se aprieta.
+    if (estado.mantuvo && evento.target.closest(".ogm-tile")) { estado.mantuvo = false; return; }
+    const boton = evento.target.closest("button, li[data-id]");
+    if (!boton) {
+      if (esCelular() && evento.target.closest(".ogm-cab, .ogm-direc, .ogm-lado h2")) plegar(!raiz.classList.contains("ogm-plegada"));
+      return;
+    }
+    if (boton.dataset.lista) {
+      // Plegada: abre la lista en esa pestana. Abierta: otra pestana la cambia; tocar la que ya esta marcada la vuelve a plegar.
+      const abrirLista = raiz.classList.contains("ogm-plegada") || estado.pestanaLista !== boton.dataset.lista;
+      estado.pestanaLista = boton.dataset.lista;
+      if (EN_APP) plegar(!abrirLista);
+      return dibujar();
+    }
+    if (boton.dataset.rango) return elegirRango(boton.dataset.rango);
+    if (boton.dataset.accion === "dia-ant") return moverDia(-1);
+    if (boton.dataset.accion === "dia-sig") return moverDia(1);
+    if (boton.dataset.capa) {
+      raiz.querySelectorAll("[data-capa]").forEach((b) => b.classList.toggle("on", b === boton));
+      return estado.proveedor?.capa(boton.dataset.capa);
+    }
+    if (boton.dataset.id && !boton.dataset.accion) return elegir(boton.dataset.id, true);
+    const accion = boton.dataset.ogm || boton.dataset.accion;
+    if (accion === "mas") return estado.proveedor?.acercar(1);
+    if (accion === "menos") return estado.proveedor?.acercar(-1);
+    if (accion === "centrar") {
+      const seguido = estado.vivo && estado.equipos.find((e) => e.id === estado.vivo.id && e.lat !== null);
+      if (seguido) { estado.vivo.seguir = true; return estado.proveedor?.centrar(seguido); }
+      return botonCentrar();
+    }
+    if (accion === "invitar") return abrirDialogo();
+    if (accion === "rol") { leerCamposDialogo(); estado.dialogo.rol = boton.dataset.rol; return dibujarDialogo(); }
+    if (accion === "crear-invitacion") return confirmarInvitacion(boton);
+    if (accion === "cerrar-dialogo") { estado.dialogo = null; dibujarDialogo(); return refrescar(); }
+    if (accion === "copiar") return copiarLink(boton);
+    if (accion === "compartir") return navigator.share?.({ title: "Ojo Guard · Familia", text: `Te invito a mi familia en Ojo Guard. Código: ${boton.dataset.codigo}`, url: boton.dataset.link }).catch(() => undefined);
+    if (accion === "quitar-invitacion") return quitarDeFamilia(boton.dataset.id).then(() => refrescar()).catch(() => undefined);
+    if (accion === "administrar") return abrirGestion(equipoElegido());
+    if (accion === "gestion-rol") { estado.dialogo.rol = boton.dataset.rol; estado.dialogo.error = ""; return dibujarDialogo(); }
+    if (accion === "gestion-guardar") return guardarGestion(boton);
+    if (accion === "gestion-aviso") return cambiarAvisoHistorial();
+    if (accion === "gestion-quitar") { estado.dialogo.confirmarQuitar = true; estado.dialogo.error = ""; return dibujarDialogo(); }
+    if (accion === "gestion-volver") { estado.dialogo.confirmarQuitar = false; estado.dialogo.error = ""; return dibujarDialogo(); }
+    if (accion === "gestion-quitar-si") return quitarGestion(boton);
+    if (accion === "vivo") return iniciarVivo(equipoElegido());
+    if (accion === "vivo-parar") return detenerVivo().then(dibujar);
+    if (accion === "foto") return abrirEquipo(equipoElegido());
+    if (accion === "foto-elegir") { estado.dialogo = null; dibujarDialogo(); return $('[data-ogm="archivo"]', raiz).click(); }
+    if (accion === "nombre-guardar") return guardarNombre(boton);
+    if (accion === "llegar") return irConGoogle();
+    if (accion === "lugar-aca") return elegirPuntoAviso();
+    if (accion === "lugar-cancelar") return cancelarPuntoAviso();
+    if (accion === "sos-ver") return verSos(boton.dataset.sos);
+    if (accion === "sos-atendido") return atenderSos(boton);
+    if (accion === "avisar") return abrirAviso(equipoElegido());
+    if (accion === "aviso-cuando") { leerCamposAviso(); estado.dialogo.llegue = boton.dataset.llegue === "1"; return dibujarDialogo(); }
+    if (accion === "aviso-donde") return elegirDondeAviso(boton.dataset.donde);
+    if (accion === "aviso-radio") { leerCamposAviso(); estado.dialogo.radio = Number(boton.dataset.radio); return dibujarDialogo(); }
+    if (accion === "aviso-frecuencia") { leerCamposAviso(); estado.dialogo.frecuencia = boton.dataset.frecuencia; return dibujarDialogo(); }
+    if (accion === "aviso-guardar") return guardarAvisoNuevo(boton);
+    if (accion === "quitar-aviso") return quitarAvisoDe(boton);
+    if (accion === "ver-lugar") return abrirLugar(boton.dataset.lugar);
+    if (accion === "lugar-quitar") return quitarLugarAbierto(boton);
+    if (accion === "salir") return abrirSalida(equipoElegido());
+    if (accion === "salir-si") return confirmarSalida(boton);
+    if (accion === "locate" || accion === "alarm" || accion === "stop-ring" || accion === "capture-evidence") {
+      const destino = boton.dataset.equipo ? estado.equipos.find((e) => e.id === boton.dataset.equipo) : equipoElegido();
+      return ordenar(accion, boton, destino);
+    }
+    if (accion === "escuchar") return escucharAudio(boton);
+    if (accion === "ampliar") return ampliarFoto(boton.dataset.url);
+    if (accion === "cerrar-visor") return boton.remove();
+    if (accion === "soltar") return soltar();
+    if (accion === "cerrar-tarjeta") return plegar(!raiz.classList.contains("ogm-plegada"));
+  });
+  activarArrastre(raiz);
+  activarAyudaTactil(raiz);
+  // Latido para la app: cada 5 s avisa que la pagina sigue viva. Si deja de llegar, la app vuelve a cargar el mapa sola.
+  if (EN_APP && !window.__ogmLatido && window.ReactNativeWebView?.postMessage) {
+    window.__ogmLatido = setInterval(() => { try { window.ReactNativeWebView.postMessage(JSON.stringify({ tipo: "latido" })); } catch { /* sigue */ } }, 5000);
+  }
+  $('[data-ogm="archivo"]', raiz).addEventListener("change", async (evento) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = "";
+    const equipo = equipoElegido();
+    if (!archivo || !equipo) return;
+    mensajeTarjeta("Subiendo foto…");
+    try {
+      await subirFoto(equipo, archivo);
+      estado.elementosMarcador.delete(equipo.id);
+      dibujar();
+      mensajeTarjeta("Foto actualizada.");
+    } catch {
+      mensajeTarjeta("No se pudo subir la foto. Prueba con otra imagen.");
+    }
+  });
+  return raiz;
+}
+
+const esCelular = () => window.innerWidth < 900;
+
+/** Dentro de la app: cierra la tarjeta del equipo y vuelve a la lista de abajo. */
+function soltar() {
+  // En la compu la X, Esc o un clic en el mapa vacio solo ESCONDEN la tarjeta: la persona sigue elegida (su recorrido, el dia y las paradas siguen en el mapa) y
+  // la tarjeta vuelve al tocar su pin o su fila de la lista. Si se la deselecciona, el selector de dia no sabe de quien traer el recorrido.
+  if (!EN_APP) { estado.tarjetaOculta = true; return dibujar(); }
+  if (estado.vivo) void detenerVivo();
+  // En la compu, si la persona cierra la tarjeta a mano, refrescar() no vuelve a elegir sola a la primera (eso era lo que hacia reaparecer a otra persona).
+  estado.cerradoAMano = !EN_APP;
+  estado.elegido = null;
+  estado.recorrido = [];
+  estado.mensajeOrden = null;
+  estado.mensajeVivo = "";
+  // Al cerrar la tarjeta se vuelve a la lista, plegada en una fila.
+  $("#og-mapa")?.classList.toggle("ogm-plegada", EN_APP);
+  dibujar();
+  const lado = $("#og-mapa .ogm-lado");
+  if (lado) lado.scrollTop = 0;
+}
+
+/** En el celular no existe "pasar por encima": al mantener el dedo sobre un botón de la tarjeta se lee qué hace. Un toque corto lo aprieta como siempre. */
+function activarAyudaTactil(raiz) {
+  let espera = null, x = 0, y = 0;
+  const cortar = () => clearTimeout(espera);
+  raiz.addEventListener("touchstart", (evento) => {
+    estado.mantuvo = false;
+    cortar();
+    const boton = evento.target.closest?.(".ogm-tile");
+    if (!boton || !boton.dataset.ayuda) return;
+    x = evento.touches[0].clientX;
+    y = evento.touches[0].clientY;
+    espera = setTimeout(() => {
+      estado.mantuvo = true;
+      const caja = $('[data-ogm="msj"]', raiz);
+      if (caja) caja.textContent = boton.dataset.ayuda;
+    }, 380);
+  }, { passive: true });
+  raiz.addEventListener("touchmove", (evento) => {
+    const t = evento.touches[0];
+    if (Math.hypot(t.clientX - x, t.clientY - y) > 12) cortar();
+  }, { passive: true });
+  raiz.addEventListener("touchend", cortar, { passive: true });
+  raiz.addEventListener("touchcancel", cortar, { passive: true });
+  raiz.addEventListener("contextmenu", (evento) => { if (evento.target.closest?.(".ogm-tile")) evento.preventDefault(); });
+}
+
+/** Tarjeta de abajo en el celular: plegada muestra solo nombre, hora y dirección. */
+function plegar(si) {
+  $("#og-mapa")?.classList.toggle("ogm-plegada", Boolean(si));
+}
+
+/** Deslizar la tarjeta hacia abajo la pliega y hacia arriba la despliega (como en Buscar de Apple). */
+function activarArrastre(raiz) {
+  const tarjeta = $('[data-ogm="tarjeta"]', raiz);
+  let inicioY = null, delta = 0;
+  tarjeta.addEventListener("touchstart", (evento) => {
+    if (!esCelular()) return;
+    const enManija = evento.target.closest(".ogm-asa, .ogm-cab, .ogm-direc");
+    if (!enManija && (tarjeta.scrollTop > 0 || evento.target.closest("button, li[data-id]"))) return;
+    inicioY = evento.touches[0].clientY;
+    delta = 0;
+    tarjeta.style.transition = "none";
+  }, { passive: true });
+  tarjeta.addEventListener("touchmove", (evento) => {
+    if (inicioY === null) return;
+    delta = evento.touches[0].clientY - inicioY;
+    const plegada = raiz.classList.contains("ogm-plegada");
+    const mover = plegada ? Math.min(0, delta) * 0.35 : Math.max(0, delta);
+    tarjeta.style.transform = `translateY(${mover}px)`;
+  }, { passive: true });
+  const soltar = () => {
+    if (inicioY === null) return;
+    tarjeta.style.transition = "";
+    tarjeta.style.transform = "";
+    if (delta > 45) plegar(true);
+    else if (delta < -45) plegar(false);
+    inicioY = null;
+  };
+  tarjeta.addEventListener("touchend", soltar);
+  tarjeta.addEventListener("touchcancel", soltar);
+}
+
+function agregarPestana() {
+  const barra = $(".bottom-tabs");
+  if (!barra || barra.dataset.mapaListo) return;
+  barra.dataset.mapaListo = "1";
+  let boton = $("[data-mapa-tab]", barra);
+  if (!boton) {
+    // Barra sin pestana de Mapa (versiones anteriores): se arma aca, como antes.
+    boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "bottom-tab";
+    boton.setAttribute("data-mapa-tab", "");
+    boton.innerHTML = '<span class="tab-icon" aria-hidden="true">◎</span><span>Mapa</span>';
+    const inicio = $('[data-view="home"]', barra);
+    inicio ? inicio.after(boton) : barra.prepend(boton);
+  }
+  barra.classList.add("ogm-con-mapa");
+  boton.addEventListener("click", () => (estado.abierto ? null : abrir()));
+  // Cualquier otra pestaña cierra el mapa (app-v9.js se encarga de mostrar su sección).
+  barra.querySelectorAll("[data-view]").forEach((otra) => otra.addEventListener("click", cerrar));
+  // app-v9.js vuelve a marcar su pestaña cada vez que refresca el panel (cada 15 s):
+  // con el mapa abierto, la única pestaña marcada tiene que ser Mapa.
+  new MutationObserver(() => {
+    if (!estado.abierto) return;
+    barra.querySelectorAll("[data-view].active").forEach((otra) => { otra.classList.remove("active"); otra.setAttribute("aria-current", "false"); });
+  }).observe(barra, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  document.querySelectorAll("[data-open-view]").forEach((otra) => otra.addEventListener("click", cerrar));
+}
+
+async function abrir() {
+  const raiz = $("#og-mapa") || construir();
+  estado.abierto = true;
+  // En el iPhone, si la página quedó desplazada (por ejemplo después de mirar el
+  // Historial), Safari achica sus barras y el mapa quedaba corrido: se vuelve arriba
+  // y se bloquea el desplazamiento mientras el mapa está abierto.
+  estado.desplazamiento = window.scrollY;
+  window.scrollTo(0, 0);
+  document.documentElement.classList.add("og-mapa-abierto");
+  raiz.classList.remove("hidden");
+  if (esCelular() && !EN_APP) plegar(true);
+  document.body.classList.add("og-mapa-abierto");
+  document.querySelectorAll(".bottom-tabs .bottom-tab").forEach((b) => {
+    const esMapa = b.hasAttribute("data-mapa-tab");
+    b.classList.toggle("active", esMapa);
+    b.setAttribute("aria-current", esMapa ? "page" : "false");
+  });
+  // Los datos (personas, equipos) se piden YA, mientras carga Google Maps (antes se esperaba a Google y recien despues se pedian).
+  if (!estado.proveedor && !DEMO) { estado.precarga = cargarEquipos(); estado.precarga.catch(() => undefined); }
+  if (!estado.proveedor) {
+    try {
+      estado.proveedor = await proveedorGoogle($('[data-ogm="lienzo"]', raiz), temaActual());
+      // En la compu la tarjeta se cierra con un clic en el mapa vacio o con Esc (en el celular el clic la pliega). El clic de un pin no la cierra: elegir() anota cuando se eligio.
+      estado.proveedor.alTocarMapa(() => {
+        if (esCelular()) return plegar(true);
+        if (!EN_APP && estado.elegido && !estado.dialogo && !estado.eligiendoLugar && Date.now() - (estado.ultimaEleccion || 0) > 400) soltar();
+      });
+      document.addEventListener("keydown", (evento) => {
+        if (evento.key === "Escape" && !EN_APP && estado.elegido && !estado.dialogo && !estado.eligiendoLugar) soltar();
+      });
+      // Si la persona mueve el mapa a mano, se deja de centrar en el teléfono seguido.
+      estado.proveedor.alArrastrar(() => { if (estado.vivo) estado.vivo.seguir = false; });
+      estado.proveedor.alCambiarZoom(() => dibujar());
+      estado.proveedor.alArrastrar(() => { if (estado.eligiendoLugar) mostrarDireccionElegida("Buscando la dirección…"); });
+      estado.proveedor.alQuieto(() => {
+        clearTimeout(estado.esperaDireccion);
+        if (estado.eligiendoLugar) estado.esperaDireccion = setTimeout(actualizarDireccionElegida, 400);
+      });
+    } catch {
+      aviso("No se pudo cargar Google Maps. Revisa la conexión y vuelve a abrir el mapa.");
+    }
+  } else {
+    estado.proveedor.redibujar();
+  }
+  seguirMiUbicacion();
+  retomarFotosPedidas();
+  await refrescar(true);
+}
+
+/** Ubicación de quien mira el panel (celular o compu): sirve para "a 2,3 km" / "Cerca". */
+let redibujoPendiente = null;
+/** Dentro de la app, la propia app mide la ubicacion y se la pasa al mapa (window.__ojoPos): asi la pagina no la pide y iPhone no muestra su cartel en ingles. */
+function usarPosicionDeLaApp(p) {
+  if (!p || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lng))) return;
+  const lat = Number(p.lat), lng = Number(p.lng);
+  estado.yo = { lat, lng, precision: Number(p.precision) || 0 };
+  // Igual que con el GPS de la pagina: se redibuja solo si te moviste 25 m o pasaron 15 s.
+  const antes = estado.yoDibujado;
+  const movio = !antes || Math.hypot((lat - antes.lat) * 111_000, (lng - antes.lng) * 111_000 * Math.cos((lat * Math.PI) / 180)) > 25;
+  if (!redibujoPendiente && (movio || Date.now() - antes.en > 15_000)) {
+    redibujoPendiente = setTimeout(() => {
+      redibujoPendiente = null;
+      estado.yoDibujado = { lat, lng, en: Date.now() };
+      dibujar();
+    }, 800);
+  }
+}
+function seguirMiUbicacion() {
+  if (window.__OJO_APP_UBICACION__) {
+    window.__ojoPos = usarPosicionDeLaApp;
+    if (window.__ojoPosInicial) usarPosicionDeLaApp(window.__ojoPosInicial);
+    return;
+  }
+  if (estado.miReloj !== null || !navigator.geolocation) return;
+  estado.miReloj = navigator.geolocation.watchPosition(
+    (pos) => {
+      estado.yo = { lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy };
+      // El GPS avisa cada segundo: se redibuja solo si te moviste 25 m o pasaron 15 s (antes era sin parar y en celulares modestos trababa el mapa).
+      const antes = estado.yoDibujado;
+      const movio = !antes || Math.hypot((pos.coords.latitude - antes.lat) * 111_000, (pos.coords.longitude - antes.lng) * 111_000 * Math.cos((pos.coords.latitude * Math.PI) / 180)) > 25;
+      if (!redibujoPendiente && (movio || Date.now() - antes.en > 15_000)) {
+        redibujoPendiente = setTimeout(() => {
+          redibujoPendiente = null;
+          estado.yoDibujado = { lat: pos.coords.latitude, lng: pos.coords.longitude, en: Date.now() };
+          dibujar();
+        }, 800);
+      }
+    },
+    () => { estado.yo = null; },
+    { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
+  );
+}
+function dejarMiUbicacion() {
+  if (estado.miReloj !== null) navigator.geolocation?.clearWatch(estado.miReloj);
+  window.__ojoPos = null;
+  estado.miReloj = null;
+}
+
+function cerrar() {
+  if (!estado.abierto) return;
+  estado.abierto = false;
+  dejarMiUbicacion();
+  void detenerVivo();
+  clearTimeout(estado.temporizador);
+  $("#og-mapa")?.classList.add("hidden");
+  document.body.classList.remove("og-mapa-abierto");
+  document.documentElement.classList.remove("og-mapa-abierto");
+  $("[data-mapa-tab]")?.classList.remove("active");
+}
+
+function aviso(texto) {
+  const caja = $('[data-ogm="aviso"]');
+  if (!caja) return;
+  caja.textContent = texto || "";
+  caja.classList.toggle("hidden", !texto);
+}
+
+// La ubicación en vivo de un teléfono llega solo con coordenadas, sin calle. Se pide la calle al servidor (OpenStreetMap),
+// de a una por vez y sin repetir el mismo punto, y se muestra apenas llega.
+const direccionesMapa = new Map();
+let direccionMapaEnCurso = false;
+function completarDirecciones(equipos) {
+  if (DEMO) return;
+  let pendiente = null;
+  for (const e of equipos) {
+    if (e.direccion || e.lat === null || e.lng === null) continue;
+    const clave = `${e.lat.toFixed(4)},${e.lng.toFixed(4)}`;
+    const guardada = direccionesMapa.get(clave);
+    if (guardada) e.direccion = guardada;
+    else if (guardada === undefined && !pendiente) pendiente = { e, clave };
+  }
+  if (!pendiente || direccionMapaEnCurso) return;
+  direccionMapaEnCurso = true;
+  direccionDe({ lat: pendiente.e.lat, lng: pendiente.e.lng })
+    .then((texto) => direccionesMapa.set(pendiente.clave, direccionCorta(texto) || ""))
+    .catch(() => { direccionesMapa.set(pendiente.clave, ""); setTimeout(() => direccionesMapa.delete(pendiente.clave), 60_000); })
+    .finally(() => setTimeout(() => {
+      direccionMapaEnCurso = false;
+      if (!estado.abierto) return;
+      completarDirecciones(estado.equipos);
+      dibujar();
+    }, 1200));
+}
+
+// Si el equipo dio señales de vida mucho después de su última ubicación (por ejemplo un iPhone quieto con la app abierta),
+// se aclara: así "hace 23 h" no parece que esté desconectado.
+function textoHace(e, corto = false) {
+  const base = haceCuanto(e.ubicadoEn);
+  if (e.vistoEn && e.ubicadoEn) {
+    const visto = new Date(e.vistoEn).getTime();
+    const verbo = Date.now() - visto < 10 * 60_000 ? "activo" : "visto";
+    if (visto - new Date(e.ubicadoEn).getTime() > 15 * 60_000 && Date.now() - visto < 3 * 3600_000) return corto ? `${verbo} ${haceCuanto(e.vistoEn)}` : `${verbo} ${haceCuanto(e.vistoEn)} · ubicación ${base}`;
+  }
+  return base;
+}
+
+async function refrescar(forzarRecorrido = false) {
+  clearTimeout(estado.temporizador);
+  if (!estado.abierto) return;
+  try {
+    const adelantado = estado.precarga;
+    estado.precarga = null;
+    estado.equipos = adelantado ? await adelantado : await cargarEquipos();
+    completarDirecciones(estado.equipos);
+    aviso("");
+  } catch (error) {
+    if (error.status === 401) aviso("La sesión venció. Vuelve a entrar al panel.");
+    else aviso("No se pudieron actualizar las ubicaciones. Se reintenta solo.");
+  }
+  const conUbicacion = estado.equipos.filter((e) => e.lat !== null);
+  if (EN_APP) {
+    // En la app arranca la lista con todos; la tarjeta aparece cuando se elige uno.
+    if (estado.elegido && !estado.equipos.some((e) => e.id === estado.elegido)) estado.elegido = null;
+  } else if (estado.cerradoAMano && !estado.elegido) {
+    // Tarjeta cerrada a mano en la compu: se queda cerrada hasta que se elija alguien.
+  } else if (!estado.elegido || !estado.equipos.some((e) => e.id === estado.elegido)) {
+    estado.elegido = (conUbicacion[0] || estado.equipos[0])?.id || null;
+    forzarRecorrido = true;
+  }
+  if (!conUbicacion.length && estado.equipos.length) aviso("Todavía no hay ubicaciones. Tocá un dispositivo y después «Ubicar ahora».");
+  if (!estado.equipos.length) aviso("Todavía no hay dispositivos vinculados a esta cuenta.");
+  // La primera vez se dibujan ya las personas y los equipos; el recorrido (otro pedido) llega despues y se redibuja.
+  if (!estado.primerDibujo) { estado.primerDibujo = true; try { dibujar(); document.documentElement.classList.remove("abriendo"); } catch (error) { console.error("dibujar", error); } }
+  const equipo = equipoElegido();
+  if (equipo && (forzarRecorrido || Date.now() - estado.ultimoRecorrido > (estado.vivo ? 10_000 : 30_000))) {
+    try { estado.recorrido = await cargarRecorrido(equipo); } catch { estado.recorrido = []; }
+    estado.ultimoRecorrido = Date.now();
+  }
+  // Si un dibujo falla, la actualizacion automatica igual sigue (antes un solo error cortaba el reloj para siempre).
+  try { dibujar(); } catch (error) { console.error("dibujar", error); }
+  document.documentElement.classList.remove("abriendo");
+  try { if (!estado.encuadrado && conUbicacion.length) { encuadrarTodo(); estado.encuadrado = true; } } catch (error) { console.error("encuadrar", error); }
+  const seguido = estado.vivo?.seguir && estado.equipos.find((e) => e.id === estado.vivo.id && e.lat !== null);
+  try { if (seguido) estado.proveedor?.centrar(seguido); } catch (error) { console.error("centrar", error); }
+  const hayVivo = estado.equipos.some((e) => estadoDe(e).clase === "vivo");
+  const espera = estado.vivo ? VIVO.refrescoMs : hayVivo ? CONFIG.refrescoVivoMs : CONFIG.refrescoMs;
+  estado.temporizador = setTimeout(() => refrescar(), espera);
+}
+
+const equipoElegido = () => estado.equipos.find((e) => e.id === estado.elegido) || null;
+
+async function elegir(id, centrar) {
+  estado.ultimaEleccion = Date.now();
+  estado.cerradoAMano = false;
+  estado.tarjetaOculta = false;
+  if (estado.elegido !== id) {
+    if (estado.vivo && estado.vivo.id !== id) await detenerVivo();
+    estado.mensajeVivo = "";
+    estado.mensajeOrden = null;
+    estado.elegido = id;
+    estado.recorrido = [];
+    estado.recorridoDia = [];
+    if (estado.rango === "dia") void cambiarDia(estado.dia || hoyTexto());
+    // En la app la tarjeta empieza en una sola fila y se abre tocándola; en la compu sigue abierta como siempre.
+    $("#og-mapa")?.classList.toggle("ogm-plegada", EN_APP);
+    dibujar();
+    try { estado.recorrido = await cargarRecorrido(equipoElegido()); } catch { estado.recorrido = []; }
+    avisarSinRecorrido();
+    estado.ultimoRecorrido = Date.now();
+  }
+  dibujar();
+  const equipo = equipoElegido();
+  if (centrar && equipo?.lat !== null) estado.proveedor?.centrar(equipo, CONFIG.zoomMaximo);
+}
+
+// Si una persona no muestra recorrido, el mapa dice por que (y el cartel se va solo a los 7 segundos). En vivo no dice nada.
+function avisarSinRecorrido() {
+  const e = equipoElegido();
+  if (!e || e.tipo !== "persona" || estado.rango === "vivo") return;
+  const ultima = e.lat !== null ? ` Última ubicación: ${e.direccion || `${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}`} (${textoHace(e)}).` : "";
+  let texto = "";
+  if (e.pausado) texto = `${e.nombre} tiene la ubicación pausada.`;
+  else if (!e.conRecorrido) texto = `No puedes ver el recorrido de ${e.nombre}.${ultima}`;
+  else if (!puntosDelRango().length && !estado.cargandoDia) texto = `Sin recorrido guardado de ${e.nombre} en este período.${e.enLinea ? "" : " Sin conexión."}${ultima}`;
+  aviso(texto);
+  clearTimeout(estado.temporizadorMotivo);
+  if (texto) estado.temporizadorMotivo = setTimeout(() => aviso(""), 7000);
+}
+
+// "Otro dia": el recorrido y todas las paradas de un dia puntual (con la semana entera el mapa se llena de rayas).
+const hoyTexto = () => new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+/** Los puntos que se muestran ahora: los del dia elegido, o los del rango (En vivo / Hoy / 7 dias). */
+function puntosDelRango() {
+  return estado.rango === "dia" ? (estado.recorridoDia || []) : filtrarPorRango(estado.recorrido, estado.rango);
+}
+
+function textoDia(puntos, lista) {
+  const el = document.querySelector('#og-mapa [data-ogm="dia-txt"]');
+  if (!el) return;
+  if (estado.cargandoDia) { el.textContent = "Cargando…"; return; }
+  if (!puntos.length) { el.textContent = "Sin recorrido ese día"; return; }
+  const km = kilometros(puntos);
+  el.textContent = `${lista.length} ${lista.length === 1 ? "parada" : "paradas"} · ${km >= 0.05 ? km.toFixed(1).replace(".", ",") : "0"} km`;
+}
+
+async function cambiarDia(dia) {
+  estado.dia = dia;
+  const campo = document.querySelector('#og-mapa [data-ogm="dia-fecha"]');
+  if (campo) { campo.value = dia; campo.max = hoyTexto(); }
+  const pedido = (estado.pedidoDia = (estado.pedidoDia || 0) + 1);
+  estado.recorridoDia = [];
+  estado.cargandoDia = true;
+  dibujar();
+  const equipo = equipoElegido();
+  try {
+    const puntos = equipo ? await cargarRecorridoDia(equipo, dia) : [];
+    if (pedido !== estado.pedidoDia) return;
+    estado.recorridoDia = puntos;
+  } catch {
+    if (pedido !== estado.pedidoDia) return;
+    estado.recorridoDia = [];
+  }
+  estado.cargandoDia = false;
+  dibujar();
+  if (estado.recorridoDia.length > 1) estado.proveedor?.encuadrar(estado.recorridoDia, margenMapa());
+  avisarSinRecorrido();
+}
+
+function moverDia(delta) {
+  const base = new Date(`${estado.dia || hoyTexto()}T12:00:00-03:00`);
+  base.setTime(base.getTime() + delta * 86_400_000);
+  const nuevo = new Intl.DateTimeFormat("en-CA", { timeZone: CONFIG.zona, year: "numeric", month: "2-digit", day: "2-digit" }).format(base);
+  if (nuevo > hoyTexto()) return;
+  return cambiarDia(nuevo);
+}
+
+function elegirRango(rango) {
+  estado.rango = rango;
+  document.querySelectorAll("#og-mapa [data-rango]").forEach((b) => b.classList.toggle("on", b.dataset.rango === rango));
+  document.querySelector('#og-mapa [data-ogm="dia-barra"]')?.classList.toggle("hidden", rango !== "dia");
+  if (rango === "dia") return cambiarDia(estado.dia || hoyTexto());
+  dibujar();
+  const puntos = filtrarPorRango(estado.recorrido, rango);
+  if (puntos.length > 1) estado.proveedor?.encuadrar(puntos, margenMapa());
+  avisarSinRecorrido();
+}
+
+// Margen para que los dispositivos no queden debajo de la tarjeta ni de la barra de abajo.
+const margenMapa = () => (window.innerWidth >= 900
+  ? { top: 80, right: 80, bottom: 130, left: 430 }
+  : EN_APP ? { top: 60, right: 40, bottom: alturaDeAbajo() + 24, left: 40 } : { top: 80, right: 50, bottom: 260, left: 50 });
+
+/** Dentro de la app: lo que tapan la lista o la tarjeta de abajo, para que el encuadre deje a todos a la vista en lo que queda del mapa. */
+function alturaDeAbajo() {
+  const caja = $("#og-mapa .ogm-tarjeta:not(.hidden)") || $("#og-mapa.ogm-sin-elegir .ogm-lado");
+  return Math.min(Math.round(window.innerHeight * 0.4), caja ? Math.round(caja.getBoundingClientRect().height) : 0);
+}
+
+/** Cuenta para el encuadre un equipo con ubicacion de menos de 6 horas y que no sea solo aproximada (por internet: miles de metros de margen). */
+function ubicacionConfiable(e) {
+  const edad = e.ubicadoEn ? Date.now() - new Date(e.ubicadoEn).getTime() : Infinity;
+  return e.lat !== null && edad < 6 * 3600000 && (e.precision === null || e.precision <= 1500);
+}
+
+function encuadrarTodo() {
+  const conUbicacion = estado.equipos.filter((e) => e.lat !== null);
+  const confiables = conUbicacion.filter(ubicacionConfiable);
+  estado.proveedor?.encuadrar(confiables.length ? confiables : conUbicacion, margenMapa());
+}
+
+/** El boton circulo, como el de Google Maps: el primer toque va a donde estas tú y se acerca; el siguiente muestra a todos los equipos recientes. */
+function botonCentrar() {
+  if (estado.yo && !estado.enMi) {
+    estado.enMi = true;
+    return estado.proveedor?.centrar(estado.yo, CONFIG.zoomMaximo);
+  }
+  estado.enMi = false;
+  return encuadrarTodo();
+}
+
+/**
+ * Dispositivos casi en el mismo lugar (por ejemplo el teléfono y la notebook en casa)
+ * se tapaban entre sí: se apilan uno arriba del otro, centrados en el punto real.
+ */
+function desplazamientos(equipos, aPixel = null, radioPixeles = 52, radioMetros = 60, paso = 84) {
+  const resultado = new Map();
+  const pendientes = equipos.filter((e) => e.lat !== null);
+  // Con el mapa cargado se mide en pantalla (así funciona con cualquier zoom); si no, en metros.
+  const cerca = (a, b) => {
+    const pa = aPixel?.(a), pb = aPixel?.(b);
+    return pa && pb ? Math.hypot(pa.x - pb.x, pa.y - pb.y) <= radioPixeles : metros(a, b) <= radioMetros;
+  };
+  while (pendientes.length) {
+    const base = pendientes.shift();
+    const grupo = [base];
+    for (let i = pendientes.length - 1; i >= 0; i -= 1) {
+      if (cerca(base, pendientes[i])) grupo.push(...pendientes.splice(i, 1));
+    }
+    grupo.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    grupo.forEach((e, i) => resultado.set(e.id, grupo.length > 1 ? Math.round((i - (grupo.length - 1) / 2) * paso) : 0));
+  }
+  return resultado;
+}
+
+function elementoMarcador(equipo, dy = 0) {
+  const el = estado.elementosMarcador.get(equipo.id) || document.createElement("button");
+  el.type = "button";
+  el.dataset.id = equipo.id;
+  const st = estadoDe(equipo);
+  el.className = `ogm-pin ${st.clase}${equipo.id === estado.elegido ? " sel" : ""}`;
+  el.style.marginTop = dy ? `${dy}px` : "";
+  el.style.opacity = ubicacionAproximada(equipo) ? "0.6" : "";
+  el.innerHTML = `<span class="ogm-halo"></span>${avatarHtml(equipo)}<span class="ogm-etq"><span>${nombreHtml(equipo)}</span><em>${esc(haceCuanto(equipo.ubicadoEn))}${ubicacionAproximada(equipo) ? " \u00b7 aprox." : ""}</em></span>`;
+  if (!estado.elementosMarcador.has(equipo.id)) {
+    // En la app, tocar un pin lleva el mapa hasta ese equipo (antes solo lo elegia y el mapa se quedaba en el lugar). En la compu sigue igual.
+    el.addEventListener("click", (evento) => { evento.stopPropagation(); elegir(equipo.id, EN_APP); });
+    estado.elementosMarcador.set(equipo.id, el);
+  }
+  return el;
+}
+
+function elementoParada(parada) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "ogm-parada";
+  const texto = `Estuvo ${parada.minutos >= 60 ? `${Math.floor(parada.minutos / 60)} h ${parada.minutos % 60} min` : `${parada.minutos} min`} · ${horaCorta(parada.desde)} a ${horaCorta(parada.hasta)}`;
+  el.innerHTML = `<i></i><span>${esc(texto)}${parada.direccion ? `<small>${esc(parada.direccion)}</small>` : ""}</span>`;
+  el.addEventListener("click", (evento) => { evento.stopPropagation(); el.classList.toggle("abierta"); });
+  return el;
+}
+
+/**
+ * La tarjeta del equipo elegido dentro de la app, como la de Buscar de Apple: quién es y cómo está, dónde está, un botón por cada cosa que se
+ * puede hacer (hacer sonar, ubicar, evidencia, cómo llegar, seguir en vivo) y los datos chicos abajo. Todo lo demás (paradas, avisos, evidencia,
+ * administrar) sigue más abajo, sin cambios.
+ */
+function htmlTarjetaApp(e, st, km, paradasLista, siguiendo, sonandoAhora) {
+  const lejos = distanciaA(e);
+  const cuando = siguiendo && st.clase !== "vivo"
+    ? `<b class="vivo">${esc(estado.vivo.texto || "Conectando con el teléfono…")}</b>`
+    : `${st.texto ? `<b class="${st.clase}">${st.clase === "vivo" ? "● " : ""}${esc(st.texto)}</b> · ` : ""}${esc(textoHace(e))}${e.bateria === null ? "" : ` · ${Math.round(e.bateria)} %`}${lejos !== null ? ` · ${esc(textoDistancia(lejos))}` : ""}`;
+  const baldosa = (accion, icono, texto, ayuda, clase = "") => `<button type="button" class="ogm-tile${clase ? ` ${clase}` : ""}" data-accion="${accion}" data-ayuda="${esc(ayuda)}" title="${esc(ayuda)}">${icono}<span>${esc(texto)}</span></button>`;
+  const botones = [];
+  if (puedeOrdenar(e)) {
+    botones.push(sonandoAhora
+      ? baldosa("stop-ring", ICONO_DETENER, "Detener sonido", "Corta la alarma del equipo.", "parar")
+      : baldosa("alarm", ICONO_SONAR, "Hacer sonar", "Hace sonar el equipo para encontrarlo. Se corta solo al minuto."));
+    botones.push(baldosa("locate", ICONO_UBICAR, "Ubicar ahora", "Pide al equipo que mande su ubicación de ahora."));
+    botones.push(baldosa("capture-evidence", ICONO_EVIDENCIA, e.tipo === "persona" ? "Foto y audio" : "Foto del intruso", e.tipo === "persona"
+      ? "Pide una foto y un audio. La persona ve cada pedido en su teléfono."
+      : "Saca una foto y graba unos segundos de audio, y te los manda. En iPhone, solo con Ojo Guard abierta."));
+  }
+  if (e.lat !== null) botones.push(baldosa("llegar", ICONO_LLEGAR, "Cómo llegar", "Abre Google Maps con el camino hasta aquí."));
+  if (admiteVivo(e)) {
+    botones.push(siguiendo
+      ? baldosa("vivo-parar", ICONO_VIVO, "Dejar de seguir", "Deja de pedir la ubicación cada pocos segundos.", "parar")
+      : baldosa("vivo", ICONO_VIVO, "Seguir en vivo", "El teléfono manda su ubicación cada pocos segundos mientras tengas el mapa abierto."));
+  }
+  const datos = [
+    km >= 0.05 ? `Hoy ${km.toFixed(1).replace(".", ",")} km` : "",
+    e.precision === null ? "" : `Precisión: ${Math.round(e.precision)} metros`,
+  ].filter(Boolean).join(" · ");
+  return `
+    <button type="button" class="ogm-asa" data-accion="cerrar-tarjeta" aria-label="Plegar o desplegar"></button>
+    <div class="ogm-cab ogm-cab-app">
+      <button type="button" class="ogm-foto" data-accion="foto" title="Cambiar foto" ${e.tipo !== "telefono" || DEMO ? "disabled" : ""}>${avatarHtml(e, "grande")}</button>
+      <div><p class="ogm-nom"><strong>${nombreHtml(e)}</strong>${etiquetaRol(e)}</p><small>${cuando}</small><small class="ogm-donde">${esc(e.direccion || (e.lat !== null ? `${e.lat.toFixed(5)}, ${e.lng.toFixed(5)}` : (puedeOrdenar(e) ? "Tocá «Ubicar ahora» para pedir su ubicación." : "Todavía no mandó su ubicación.")))}</small></div>
+      <button type="button" class="ogm-cerrar" data-accion="soltar" aria-label="Cerrar y volver a la lista" title="Volver a la lista">✕</button>
+    </div>
+    ${botones.length ? `<div class="ogm-tiles">${botones.join("")}</div>` : ""}
+    ${datos ? `<p class="ogm-meta">${esc(datos)}</p>` : ""}
+    <p class="ogm-msj" data-ogm="msj">${esc(estado.mensajeOrden?.id === e.id ? estado.mensajeOrden.texto : "")}</p>
+    ${estado.mensajeVivo ? `<p class="ogm-aviso-vivo">${esc(estado.mensajeVivo)}</p>` : ""}
+    ${paradasLista.length ? `<ul class="ogm-paradas">${paradasLista.map((pa) => `<li><i></i>${esc(horaCorta(pa.desde))} a ${esc(horaCorta(pa.hasta))} · ${pa.minutos} min${pa.direccion ? ` · ${esc(pa.direccion)}` : ""}</li>`).join("")}</ul>` : ""}
+    ${e.tipo === "persona" && e.ordenable ? `<p class="ogm-nota-menor">${esc(e.nombre)} ve en su teléfono cada pedido que hagas.</p>` : ""}
+    ${e.tipo === "persona" ? htmlCuidadoPersona(e) : ""}
+    ${e.tipo === "persona" ? htmlAvisos(e) : ""}
+    ${htmlEvidenciaApp(e)}
+    ${e.tipo === "persona" && e.gestionable ? '<button type="button" class="ogm-administrar" data-accion="administrar">Cambiar rol o quitar</button>' : ""}
+    ${e.tipo === "persona" && e.rol === "titular" ? '<button type="button" class="ogm-administrar" data-accion="salir">Salir de esta familia</button>' : ""}`;
+}
+
+function dibujar() {
+  const raiz = $("#og-mapa");
+  if (!raiz) return;
+  const equipos = estado.equipos;
+  const elegido = equipoElegido();
+  // En la app: sin ninguno elegido se ve la lista de abajo; con uno elegido, su tarjeta.
+  if (EN_APP) raiz.classList.toggle("ogm-sin-elegir", !elegido);
+
+  // Lista lateral (escritorio) / tira de abajo (celular)
+  const personas = equipos.filter((e) => e.tipo === "persona");
+  const dispositivos = equipos.filter((e) => e.tipo !== "persona");
+  $(".ogm-lado h2", raiz).textContent = personas.length ? "Familia y equipos" : "Tus dispositivos";
+  // Pestanas de la lista (en la app): Personas / Dispositivos, como en Buscar de Apple. Sin personas, solo queda Dispositivos.
+  const pestPersonas = $('[data-lista="personas"]', raiz);
+  const pestDispositivos = $('[data-lista="dispositivos"]', raiz);
+  if (pestPersonas && pestDispositivos) {
+    if (!personas.length || (estado.pestanaLista !== "personas" && estado.pestanaLista !== "dispositivos")) estado.pestanaLista = personas.length ? "personas" : "dispositivos";
+    pestPersonas.textContent = `Personas · ${personas.length}`;
+    pestDispositivos.textContent = `Dispositivos · ${dispositivos.length}`;
+    pestPersonas.hidden = !personas.length;
+    pestPersonas.classList.toggle("on", estado.pestanaLista === "personas");
+    pestDispositivos.classList.toggle("on", estado.pestanaLista === "dispositivos");
+  }
+  $('[data-ogm="resumen"]', raiz).textContent = [
+    personas.length ? `${personas.length} persona${personas.length === 1 ? "" : "s"}` : "",
+    `${dispositivos.length} dispositivo${dispositivos.length === 1 ? "" : "s"}`,
+  ].filter(Boolean).join(" · ");
+  const fila = (e) => {
+    const st = estadoDe(e);
+    const bat = e.bateria === null ? "" : ` <span class="ogm-bat${e.bateria < 25 ? " baja" : ""}" title="Batería ${Math.round(e.bateria)}%"><i style="width:${Math.max(4, Math.min(100, e.bateria))}%"></i></span> ${Math.round(e.bateria)}%`;
+    const dist = textoDistancia(distanciaA(e));
+    return `<li data-id="${esc(e.id)}" class="${e.id === estado.elegido ? "sel" : ""}" tabindex="0">${avatarHtml(e, "chico")}<div><span class="ogm-nombre"><strong>${esc(e.nombre)}</strong>${chipMarca(e)}${etiquetaRol(e)}${sosDe(e) ? '<u class="ogm-rol ogm-rol-sos">SOS</u>' : ""}${dist ? `<em class="ogm-dist">${esc(dist)}</em>` : ""}</span><small>${st.texto ? `<b class="${st.clase}">${st.clase === "vivo" ? "● " : ""}${esc(st.texto)}</b> · ` : ""}${esc(textoHace(e, true))}${bat}</small>${e.direccion ? `<small class="ogm-dir">${esc(e.direccion)}</small>` : ""}</div>${botonSonar(e)}</li>`;
+  };
+  // En la app se ve una sola pestana a la vez (sin los titulos FAMILIA / DISPOSITIVOS); en la compu sigue todo junto.
+  $('[data-ogm="lista"]', raiz).innerHTML = EN_APP
+    ? (estado.pestanaLista === "personas" ? personas : dispositivos).map(fila).join("")
+    : personas.length
+      ? `<li class="ogm-grupo">FAMILIA</li>${personas.map(fila).join("")}<li class="ogm-grupo">DISPOSITIVOS</li>${dispositivos.map(fila).join("")}`
+      : dispositivos.map(fila).join("");
+  $('[data-ogm="invitaciones"]', raiz).innerHTML = estado.invitaciones.length
+    ? `<p class="ogm-grupo">INVITACIONES SIN USAR</p><ul class="ogm-invitaciones">${estado.invitaciones.map((i) => `<li><div><strong>${esc(i.name)}</strong> <u class="ogm-rol">${esc(ROLES[i.role] || i.role)}</u><small>Código <b>${esc(i.code)}</b> · vence ${esc(diaCorto(i.expiresAt))}</small></div><button type="button" data-accion="copiar" data-link="${esc(i.link)}">Copiar link</button><button type="button" class="quitar" data-accion="quitar-invitacion" data-id="${esc(i.id)}" aria-label="Anular invitación de ${esc(i.name)}">✕</button></li>`).join("")}</ul>`
+    : "";
+  $('[data-ogm="lugares"]', raiz).innerHTML = htmlLugares();
+  dibujarSos();
+
+  // Marcadores
+  const p = estado.proveedor;
+  if (p) {
+    const vigentes = new Set();
+    const corrimientos = desplazamientos(equipos, p.aPixel);
+    for (const e of equipos) {
+      if (e.lat === null) continue;
+      vigentes.add(e.id);
+      p.marcador(e.id, e, elementoMarcador(e, corrimientos.get(e.id) || 0));
+    }
+    if (estado.yo) {
+      vigentes.add("__yo");
+      if (!estado.elementoYo) {
+        estado.elementoYo = document.createElement("span");
+        estado.elementoYo.className = "ogm-yo";
+        estado.elementoYo.title = "Tú";
+      }
+      p.marcador("__yo", estado.yo, estado.elementoYo);
+    }
+    p.idsMarcadores().filter((id) => !vigentes.has(id)).forEach((id) => p.quitarMarcador(id));
+    const puntos = elegido ? puntosDelRango() : [];
+    const trazo = elegido && elegido.lat !== null && puntos.length && estado.rango !== "dia" ? [...puntos, { lat: elegido.lat, lng: elegido.lng }] : puntos;
+    p.recorrido(trazo);
+    p.paradas(paradas(puntos), elementoParada);
+    p.precision(elegido && elegido.lat !== null ? elegido : null, elegido?.precision && (elegido.precision < 500 || ubicacionAproximada(elegido)) ? elegido.precision : 0);
+    p.lugares(avisosDe(elegido), elementoAviso);
+    // La persona que pidio ayuda se ve con un aro rojo que late.
+    for (const e of equipos) estado.elementosMarcador.get(e.id)?.classList.toggle("ogm-sos-pin", Boolean(sosDe(e)));
+  }
+
+  // Tarjeta del elegido
+  const tarjeta = $('[data-ogm="tarjeta"]', raiz);
+  if (!elegido || (estado.tarjetaOculta && !EN_APP)) {
+    tarjeta.classList.add("hidden");
+    // Con la tarjeta escondida el texto "N paradas · X km" del dia se calcula igual (esta cuenta vivia solo dentro de la tarjeta y quedaba congelada con el ultimo dia visto).
+    if (elegido && estado.rango === "dia") { const delDia = puntosDelRango(); textoDia(delDia, paradas(delDia)); }
+    return;
+  }
+  const st = estadoDe(elegido);
+  const puntosHoy = filtrarPorRango(estado.recorrido, "hoy");
+  const km = kilometros(puntosHoy);
+  // Un dia puntual muestra TODAS sus paradas, en orden; los otros rangos, las tres ultimas.
+  const lista = estado.rango === "dia" ? paradas(puntosDelRango()) : paradas(puntosDelRango()).slice(-3).reverse();
+  if (estado.rango === "dia") textoDia(puntosDelRango(), lista);
+  const otros = equipos.filter((e) => e.id !== elegido.id);
+  const siguiendo = estado.vivo?.id === elegido.id;
+  // La alarma del teléfono se corta sola al minuto: mientras tanto, el botón pasa a "Detener sonido".
+  const sonandoAhora = estado.sonando?.id === elegido.id && Date.now() < estado.sonando.hasta;
+  tarjeta.classList.remove("hidden");
+  // La tarjeta se redibuja cada pocos segundos: se conserva lo desplazado (y, cuando llega una evidencia, se baja hasta ella).
+  const desplazado = tarjeta.scrollTop;
+  queueMicrotask(() => {
+    const ultima = estado.verEvidencia ? tarjeta.querySelector(".ogm-ultima") : null;
+    tarjeta.scrollTop = ultima ? Math.max(0, ultima.offsetTop - 8) : desplazado;
+    if (ultima) estado.verEvidencia = false;
+  });
+  tarjeta.innerHTML = EN_APP ? htmlTarjetaApp(elegido, st, km, lista, siguiendo, sonandoAhora) : `
+    <button type="button" class="ogm-asa" data-accion="cerrar-tarjeta" aria-label="Plegar o desplegar"></button>
+    <div class="ogm-cab">
+      <button type="button" class="ogm-foto" data-accion="foto" title="Cambiar foto" ${elegido.tipo !== "telefono" || DEMO ? "disabled" : ""}>${avatarHtml(elegido, "grande")}</button>
+      <div><strong>${nombreHtml(elegido)}</strong>${etiquetaRol(elegido)}<small>${siguiendo && st.clase !== "vivo" ? `<b class="vivo">${esc(estado.vivo.texto || "Conectando con el teléfono…")}</b>` : `${st.texto ? `<b class="${st.clase}">${st.clase === "vivo" ? "● " : ""}${esc(st.texto)}</b> · ` : ""}${esc(textoHace(elegido))}${distanciaA(elegido) !== null ? ` · ${esc(textoDistancia(distanciaA(elegido)))}` : ""}`}</small></div>
+      <button type="button" class="ogm-cerrar-pc" data-accion="soltar" aria-label="Cerrar la tarjeta" title="Cerrar (Esc)" style="position:absolute;top:8px;right:10px;z-index:2;width:30px;height:30px;border-radius:50%;border:1px solid rgba(128,128,128,.45);background:rgba(128,128,128,.16);color:inherit;font-size:.9rem;line-height:1;cursor:pointer;display:grid;place-items:center">&#10005;</button>
+    </div>
+    <p class="ogm-direc">${esc(textoLugarGuardado(elegido) || elegido.direccion || (elegido.lat !== null ? `${elegido.lat.toFixed(5)}, ${elegido.lng.toFixed(5)}` : "Todavía sin ubicación"))}</p>
+    <div class="ogm-datos">
+      <span title="Cuánto se puede equivocar el GPS del dispositivo. No es la distancia hasta ti: esa es «De ti»."><em>Precisión</em>${elegido.precision === null ? "—" : `${Math.round(elegido.precision)} metros`}</span>
+      <span><em>Batería</em>${elegido.bateria === null ? "—" : `${Math.round(elegido.bateria)}%`}</span>
+      <span><em>Hoy</em>${km >= 0.05 ? `${km.toFixed(1).replace(".", ",")} km` : "—"}</span>
+      ${estado.yo && elegido.lat !== null ? `<span><em>De ti</em>${esc(textoDistancia(distanciaA(elegido)))}</span>` : ""}
+    </div>
+    ${lista.length ? `<ul class="ogm-paradas">${lista.map((pa) => `<li><i></i>${esc(horaCorta(pa.desde))} a ${esc(horaCorta(pa.hasta))} · ${pa.minutos} min${pa.direccion ? ` · ${esc(pa.direccion)}` : ""}</li>`).join("")}</ul>` : ""}
+    <div class="ogm-botones">
+      ${admiteVivo(elegido) ? (siguiendo ? '<button type="button" class="parar" data-accion="vivo-parar">Dejar de seguir</button>' : '<button type="button" class="oro" data-accion="vivo">Seguir en vivo</button>') : ""}
+      ${puedeOrdenar(elegido) ? `<button type="button" ${admiteVivo(elegido) ? "" : 'class="oro"'} data-accion="locate">Ubicar ahora</button>${sonandoAhora ? '<button type="button" class="parar" data-accion="stop-ring">Detener sonido</button>' : '<button type="button" data-accion="alarm">Hacer sonar</button>'}` : ""}
+      ${puedeOrdenar(elegido) ? '<button type="button" data-accion="capture-evidence">Pedir foto y audio</button>' : ""}
+      ${elegido.lat !== null ? '<button type="button" data-accion="llegar">Cómo llegar</button>' : ""}
+    </div>
+    <p class="ogm-msj" data-ogm="msj">${esc(estado.mensajeOrden?.id === elegido.id ? estado.mensajeOrden.texto : "")}</p>
+    ${elegido.tipo === "persona" && elegido.ordenable ? `<p class="ogm-nota-menor">${esc(elegido.nombre)} ve en su teléfono cada pedido que hagas.</p>` : ""}
+    ${elegido.tipo === "persona" ? htmlCuidadoPersona(elegido) : ""}
+    ${elegido.tipo === "persona" ? htmlAvisos(elegido) : ""}
+    ${htmlEvidenciaApp(elegido)}
+    ${elegido.tipo === "persona" && elegido.gestionable ? '<button type="button" class="ogm-administrar" data-accion="administrar">Cambiar rol o quitar</button>' : ""}
+    ${elegido.tipo === "persona" && elegido.rol === "titular" ? '<button type="button" class="ogm-administrar" data-accion="salir">Salir de esta familia</button>' : ""}
+    ${estado.mensajeVivo ? `<p class="ogm-aviso-vivo">${esc(estado.mensajeVivo)}</p>` : ""}
+    <!-- el aviso del pedido va arriba, debajo de los botones -->
+    ${otros.length ? `<ul class="ogm-otros">${otros.map((e) => `<li data-id="${esc(e.id)}">${avatarHtml(e, "mini")}<span>${nombreHtml(e)}${etiquetaRol(e)}</span><small>${esc([textoDistancia(distanciaA(e)), haceCuanto(e.ubicadoEn)].filter(Boolean).join(" · "))}</small>${botonSonar(e)}</li>`).join("")}</ul>` : ""}`;
+}
+
+// ---------------------------------------------------------------------------
+// Seguir en vivo: el teléfono manda su ubicación cada pocos segundos mientras
+// el mapa está abierto (ver /api/remote/live y src/liveLocation.ts en la app).
+// ---------------------------------------------------------------------------
+
+const VIVO = { renovarMs: 4 * 60_000, refrescoMs: 4_000, vigilarIntentos: 40 };
+
+/** Solo teléfonos con la app (los tuyos y los de los menores de tu familia): la notebook no tiene seguimiento en vivo. */
+function admiteVivo(equipo) {
+  return puedeOrdenar(equipo) && !/windows|mac ?os|linux|computadora|notebook|\bpc\b/i.test(`${equipo.plataforma} ${equipo.nombre}`);
+}
+
+function pedirVivo(accion, deviceId) {
+  if (DEMO) return Promise.resolve({ live: accion === "start", demo: true });
+  return pedir(...rutaVivo(accion, deviceId));
+}
+
+function rutaVivo(accion, id) {
+  const cuerpo = esPersona(id) ? { personId: id.slice(8), action: accion } : { deviceId: id, action: accion };
+  return [esPersona(id) ? "/api/remote/family/live" : "/api/remote/live", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo) }];
+}
+
+async function iniciarVivo(equipo) {
+  if (!admiteVivo(equipo) || estado.vivo?.id === equipo.id) return;
+  await detenerVivo();
+  estado.mensajeVivo = "";
+  estado.vivo = { id: equipo.id, seguir: true, texto: "Conectando con el teléfono…", renovador: null };
+  dibujar();
+  try {
+    const r = await pedirVivo("start", equipo.id);
+    if (estado.vivo?.id !== equipo.id) return;
+    if (r.demo) estado.vivo.texto = "Demostración: no se envía nada a un teléfono real";
+    else if (r.pushSent === false) estado.vivo.texto = "Esperando que el teléfono se conecte…";
+    estado.vivo.renovador = setInterval(() => {
+      if (estado.vivo) pedirVivo("start", estado.vivo.id).catch(() => undefined);
+    }, VIVO.renovarMs);
+    void vigilarOrdenVivo(equipo.id, r.commandId);
+  } catch (error) {
+    estado.vivo = null;
+    estado.mensajeVivo = error.status === 401 ? "La sesión venció. Vuelve a entrar al panel." : error.status === 409 ? "Pausó su ubicación: por ahora solo puedes hacer sonar su teléfono." : "No se pudo activar el seguimiento en vivo. Prueba de nuevo.";
+  }
+  void refrescar(true);
+}
+
+/** Mira la orden hasta que el teléfono la toma, para avisar si no pudo arrancar (por ejemplo, falta un permiso). */
+async function vigilarOrdenVivo(id, commandId) {
+  if (!commandId || DEMO) return;
+  for (let intento = 0; intento < VIVO.vigilarIntentos && estado.vivo?.id === id; intento += 1) {
+    await new Promise((ok) => setTimeout(ok, 3000));
+    const c = (await estadoOrden(commandId, id).catch(() => null))?.command;
+    if (!c || estado.vivo?.id !== id) continue;
+    if (c.status === "executed") { estado.vivo.texto = ""; dibujar(); return; }
+    if (c.status === "failed") {
+      clearInterval(estado.vivo.renovador);
+      estado.vivo = null;
+      estado.mensajeVivo = c.error === "background_location_not_granted"
+        ? "El teléfono necesita el permiso de ubicación «Permitir todo el tiempo» (Ajustes › Apps › Ojo Guard › Ubicación)."
+        : `El teléfono no pudo empezar el seguimiento${c.error ? ` (${c.error})` : ""}.`;
+      dibujar();
+      return;
+    }
+  }
+  // Si despues de esperar el telefono no contesto, se dice en vez de dejar "Conectando..." para siempre (la orden se sigue renovando por si se conecta).
+  if (estado.vivo?.id === id && String(estado.vivo.texto || "").startsWith("Conectando")) {
+    estado.vivo.texto = "El teléfono no responde: puede estar apagado o sin internet.";
+    dibujar();
+  }
+}
+
+async function detenerVivo() {
+  const vivo = estado.vivo;
+  if (!vivo) return;
+  clearInterval(vivo.renovador);
+  estado.vivo = null;
+  await pedirVivo("stop", vivo.id).catch(() => undefined);
+}
+
+// ---------------------------------------------------------------------------
+// Invitar a la familia: nombre + rol -> código de 6 letras y link para mandar.
+// ---------------------------------------------------------------------------
+
+const ROLES_TEXTO = {
+  adulto: ["Adulto", "Ve a toda la familia y puede pausar su ubicación. Tú puedes hacer sonar su teléfono; siempre le llega un aviso."],
+  menor: ["Menor", "Tú eres su tutor. No puede pausar su ubicación, pero siempre ve quién lo mira."],
+  amigo: ["Amigo", "Solo ustedes dos se ven, sin el resto de la familia. Puede pausar su ubicación cuando quiera."],
+};
+
+function abrirDialogo() {
+  estado.dialogo = { paso: "datos", nombre: "", rol: "adulto", comoTeVe: estado.nombreTitular, invitacion: null, error: "" };
+  dibujarDialogo();
+  setTimeout(() => $('#og-mapa [data-ogm="nombre"]')?.focus(), 50);
+}
+
+// Lo escrito en el diálogo, antes de volver a dibujarlo (si no, se perdería).
+function leerCamposDialogo() {
+  const d = estado.dialogo;
+  d.nombre = ($('#og-mapa [data-ogm="nombre"]')?.value || "").trim();
+  d.comoTeVe = ($('#og-mapa [data-ogm="como-te-ve"]')?.value || "").trim();
+}
+
+function dibujarDialogo() {
+  const caja = $('#og-mapa [data-ogm="dialogo"]');
+  if (!caja) return;
+  const d = estado.dialogo;
+  caja.classList.toggle("hidden", !d);
+  if (!d) { caja.innerHTML = ""; return; }
+  caja.setAttribute("aria-label", d.paso === "gestion" ? `Administrar a ${d.nombre}` : d.paso === "salir" ? "Salir de una familia" : d.paso === "aviso-nuevo" ? "Avisos de ubicación" : d.paso.startsWith("lugar") ? "Lugares guardados" : "Invitar a la familia");
+  if (d.paso === "aviso-nuevo") {
+    const opciones = [
+      ...estado.lugares.map((l) => ({ clave: `lugar:${l.id}`, texto: l.name })),
+      ...(Number.isFinite(d.equipoLat) ? [{ clave: "persona", texto: `Donde está ${d.persona} ahora` }] : []),
+      ...(estado.yo ? [{ clave: "yo", texto: "Donde estoy yo ahora" }] : []),
+      { clave: "otro", texto: "Otro lugar…" },
+    ];
+    caja.innerHTML = `<div class="ogm-dlg">
+      <p class="ogm-ceja">AVISOS DE UBICACIÓN</p>
+      <h3>Avisarme cuando ${esc(d.persona)}…</h3>
+      <div class="ogm-radios"><button type="button" class="${d.llegue ? "on" : ""}" data-accion="aviso-cuando" data-llegue="1">llegue a</button><button type="button" class="${d.llegue ? "" : "on"}" data-accion="aviso-cuando" data-llegue="0">salga de</button></div>
+      <p class="ogm-dlg-sub">¿Qué lugar?</p>
+      <div class="ogm-radios ogm-chips">${opciones.map((o) => `<button type="button" class="${d.eleccion === o.clave ? "on" : ""}" data-accion="aviso-donde" data-donde="${esc(o.clave)}">${esc(o.texto)}</button>`).join("")}</div>
+      ${d.punto ? `<p class="ogm-dlg-txt" style="margin-bottom:10px">${esc(d.punto.direccion || "Punto elegido en el mapa")}</p>
+      <label class="ogm-campo">Nombre del lugar<input data-ogm="nombre-lugar" maxlength="30" placeholder="Casa, Colegio, Trabajo…" value="${esc(d.nombre)}"></label>
+      <p class="ogm-dlg-sub">¿Qué tan grande?</p>
+      <div class="ogm-radios">${AVISO_RADIOS.map((r) => `<button type="button" class="${d.radio === r ? "on" : ""}" data-accion="aviso-radio" data-radio="${r}">${r} m</button>`).join("")}</div>` : ""}
+      <p class="ogm-dlg-sub">¿Cuántas veces?</p>
+      <div class="ogm-radios"><button type="button" class="${d.frecuencia === "once" ? "on" : ""}" data-accion="aviso-frecuencia" data-frecuencia="once">Solo una vez</button><button type="button" class="${d.frecuencia === "always" ? "on" : ""}" data-accion="aviso-frecuencia" data-frecuencia="always">Cada vez</button></div>
+      ${d.punto && !d.lugarId ? `<label class="ogm-check"><input type="checkbox" data-ogm="guardar-lugar" ${d.guardar ? "checked" : ""}> Guardar este lugar para usarlo otra vez</label>` : ""}
+      <p class="ogm-dlg-txt">Cuando lo guardes, ${esc(d.persona)} recibe una notificación en su teléfono avisándole que vas a recibir este aviso. Nada queda oculto.</p>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      <div class="ogm-dlg-botones"><button type="button" class="oro" data-accion="aviso-guardar">Guardar aviso</button><button type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
+    </div>`;
+    return;
+  }
+  if (d.paso === "lugar-ver") {
+    const l = estado.lugares.find((x) => x.id === d.id);
+    if (!l) { estado.dialogo = null; caja.classList.add("hidden"); caja.innerHTML = ""; return; }
+    caja.innerHTML = `<div class="ogm-dlg">
+      <p class="ogm-ceja">LUGAR</p>
+      <h3>${esc(l.name)}</h3>
+      <p class="ogm-dlg-txt">${l.radius} m a la redonda. Es un atajo tuyo para armar avisos más rápido: quitarlo no borra los avisos que ya armaste.</p>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      <div class="ogm-dlg-botones">${l.canEdit ? '<button type="button" class="peligro" data-accion="lugar-quitar">Quitar este lugar</button>' : ""}<button type="button" data-accion="cerrar-dialogo">Cerrar</button></div>
+    </div>`;
+    return;
+  }
+  if (d.paso === "equipo") {
+    caja.setAttribute("aria-label", "Foto y nombre del equipo");
+    caja.innerHTML = `<div class="ogm-dlg">
+      <p class="ogm-ceja">TU EQUIPO</p>
+      <h3>Foto y nombre</h3>
+      <label class="ogm-campo">Nombre del equipo<input data-ogm="nombre-equipo" maxlength="40" autocomplete="off" value="${esc(d.valor)}"></label>
+      <p class="ogm-dlg-txt">Así aparece en tu mapa, en tu lista de equipos y en los avisos que te llegan. No puede repetir el nombre de otro equipo tuyo.</p>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      <div class="ogm-dlg-botones"><button type="button" class="oro" data-accion="nombre-guardar">Guardar nombre</button><button type="button" data-accion="foto-elegir">Cambiar foto</button><button type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
+    </div>`;
+    const campo = caja.querySelector('[data-ogm="nombre-equipo"]');
+    campo?.addEventListener("input", () => { d.valor = campo.value; });
+    campo?.addEventListener("keydown", (e) => { if (e.key === "Enter") caja.querySelector('[data-accion="nombre-guardar"]')?.click(); });
+    return;
+  }
+  if (d.paso === "salir") {
+    caja.innerHTML = `<div class="ogm-dlg">
+      <p class="ogm-ceja">FAMILIA Y AMIGOS</p>
+      <h3>¿Salir de la familia de ${esc(d.nombre)}?</h3>
+      <p class="ogm-dlg-txt">Dejas de ver a esa familia en el mapa y ellos dejan de verte. Para volver, te tienen que mandar una invitación nueva.</p>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      <div class="ogm-dlg-botones"><button type="button" class="peligro" data-accion="salir-si">Sí, salir</button><button type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
+    </div>`;
+    return;
+  }
+  if (d.paso === "gestion") {
+    caja.innerHTML = d.confirmarQuitar ? `<div class="ogm-dlg">
+      <p class="ogm-ceja">FAMILIA Y AMIGOS</p>
+      <h3>¿Quitar a ${esc(d.nombre)}?</h3>
+      <p class="ogm-dlg-txt">Deja de ver a la familia en el mapa y ustedes dejan de ver a ${esc(d.nombre)}. Para que vuelva, hay que mandarle una invitación nueva.</p>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      <div class="ogm-dlg-botones"><button type="button" class="peligro" data-accion="gestion-quitar-si">Sí, quitar</button><button type="button" data-accion="gestion-volver">Volver</button></div>
+    </div>` : `<div class="ogm-dlg">
+      <p class="ogm-ceja">FAMILIA Y AMIGOS</p>
+      <h3>${esc(d.nombre)}</h3>
+      <p class="ogm-dlg-sub">¿Qué es para ti?</p>
+      <div class="ogm-roles">${Object.entries(ROLES_TEXTO).map(([clave, [titulo, texto]]) => `<button type="button" class="${d.rol === clave ? "on" : ""}" data-accion="gestion-rol" data-rol="${clave}"><strong>${titulo}</strong><small>${texto}</small></button>`).join("")}</div>
+      ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+      ${d.rol !== "amigo" ? `<button type="button" class="ogm-aviso-hist${d.avisoHistorial ? " on" : ""}" data-accion="gestion-aviso" aria-pressed="${d.avisoHistorial ? "true" : "false"}"><i>${d.avisoHistorial ? "✓" : ""}</i><span><strong>Avisarle cuando miro su recorrido</strong><small>Le llega un aviso sin sonido, como mucho una vez cada 6 horas. Si lo dejas apagado, no se entera.</small></span></button>` : ""}
+      <div class="ogm-dlg-botones"><button type="button" class="oro" data-accion="gestion-guardar" ${d.rol === d.rolActual ? "disabled" : ""}>Guardar</button><button type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
+      <button type="button" class="ogm-quitar-persona" data-accion="gestion-quitar">Quitar de la familia</button>
+    </div>`;
+    return;
+  }
+  if (d.paso === "listo") {
+    const i = d.invitacion;
+    caja.innerHTML = `<div class="ogm-dlg">
+      <p class="ogm-ceja">INVITACIÓN LISTA</p>
+      <h3>Mándale esto a ${esc(i.name)}</h3>
+      <div class="ogm-codigo">${esc(i.code)}</div>
+      <p class="ogm-dlg-txt">Con este link, ${esc(i.name)} instala Ojo Guard, entra con su correo y escribe el código en <b>Familia › Unirme</b>. Vence el ${esc(diaCorto(i.expiresAt))}.</p>
+      ${i.ownerName ? `<p class="ogm-dlg-txt">En su mapa vas a aparecer como <b>${esc(i.ownerName)}</b>.</p>` : ""}
+      <div class="ogm-dlg-botones">
+        ${navigator.share ? `<button type="button" class="oro" data-accion="compartir" data-link="${esc(i.link)}" data-codigo="${esc(i.code)}">Compartir</button>` : ""}
+        <button type="button" ${navigator.share ? "" : 'class="oro"'} data-accion="copiar" data-link="${esc(i.link)}">Copiar link</button>
+        <button type="button" data-accion="cerrar-dialogo">Listo</button>
+      </div></div>`;
+    return;
+  }
+  caja.innerHTML = `<div class="ogm-dlg">
+    <p class="ogm-ceja">FAMILIA Y AMIGOS</p>
+    <h3>Invitar a alguien</h3>
+    <label class="ogm-campo">¿Cómo se llama?<input data-ogm="nombre" maxlength="40" placeholder="Por ejemplo, Sofía" value="${esc(d.nombre)}"></label>
+    <label class="ogm-campo">¿Con qué nombre te va a ver a ti?<input data-ogm="como-te-ve" maxlength="40" placeholder="Por ejemplo, Papá o Luciano" value="${esc(d.comoTeVe)}"></label>
+    <p class="ogm-dlg-sub">¿Qué es para ti?</p>
+    <div class="ogm-roles">${Object.entries(ROLES_TEXTO).map(([clave, [titulo, texto]]) => `<button type="button" class="${d.rol === clave ? "on" : ""}" data-accion="rol" data-rol="${clave}"><strong>${titulo}</strong><small>${texto}</small></button>`).join("")}</div>
+    ${d.error ? `<p class="ogm-aviso-vivo">${esc(d.error)}</p>` : ""}
+    <div class="ogm-dlg-botones"><button type="button" class="oro" data-accion="crear-invitacion">Crear invitación</button><button type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
+  </div>`;
+}
+
+async function confirmarInvitacion(boton) {
+  const d = estado.dialogo;
+  if (!d) return;
+  leerCamposDialogo();
+  if (!d.nombre) { d.error = "Escribe cómo se llama la persona."; return dibujarDialogo(); }
+  if (!d.comoTeVe) { d.error = "Escribe con qué nombre te va a ver a ti."; return dibujarDialogo(); }
+  boton.disabled = true;
+  boton.textContent = "Creando…";
+  try {
+    d.invitacion = await crearInvitacion(d.nombre, d.rol, d.comoTeVe);
+    estado.nombreTitular = d.comoTeVe;
+    d.paso = "listo";
+    d.error = "";
+  } catch (error) {
+    d.error = error.status === 403 ? "Para invitar, entra al panel con tu acceso normal (no con el de emergencia)." : "No se pudo crear la invitación. Prueba de nuevo.";
+  }
+  dibujarDialogo();
+}
+
+// Foto y nombre de un equipo tuyo: el boton de la foto en la tarjeta abre este cuadro.
+function abrirEquipo(equipo) {
+  if (!equipo || equipo.tipo !== "telefono" || DEMO) return;
+  estado.dialogo = { paso: "equipo", equipoId: equipo.id, valor: equipo.nombre, error: "" };
+  dibujarDialogo();
+}
+
+async function guardarNombre(boton) {
+  const d = estado.dialogo;
+  if (!d || d.paso !== "equipo") return;
+  const nombre = String(d.valor || "").replace(/\s+/g, " ").trim();
+  if (!nombre) { d.error = "Escribe un nombre para el equipo."; return dibujarDialogo(); }
+  boton.disabled = true;
+  boton.textContent = "Guardando…";
+  try {
+    await pedir("/api/remote/devices/rename", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deviceId: d.equipoId, name: nombre }) });
+    estado.dialogo = null;
+    dibujarDialogo();
+    estado.elementosMarcador.delete(d.equipoId);
+    return refrescar();
+  } catch (error) {
+    d.error = error.status === 409 ? "Ya tienes otro equipo con ese nombre. Elige uno distinto." : error.status === 403 ? "Para esto, entra al panel con tu acceso normal (no con el de emergencia)." : "No se pudo cambiar el nombre. Prueba de nuevo.";
+    dibujarDialogo();
+  }
+}
+
+// Administrar a alguien de tu familia (solo el titular): cambiarle el rol o quitarlo.
+function abrirGestion(equipo) {
+  if (!equipo?.gestionable) return;
+  estado.dialogo = { paso: "gestion", id: equipo.idFamilia, equipoId: equipo.id, nombre: equipo.nombre, rol: equipo.rol, rolActual: equipo.rol, avisoHistorial: Boolean(equipo.avisoHistorial), confirmarQuitar: false, error: "" };
+  dibujarDialogo();
+}
+
+function errorGestion(error, queSeHacia) {
+  return error.status === 403 ? "Para esto, entra al panel con tu acceso normal (no con el de emergencia)." : `No se pudo ${queSeHacia}. Prueba de nuevo.`;
+}
+
+async function guardarGestion(boton) {
+  const d = estado.dialogo;
+  if (!d || d.rol === d.rolActual) return;
+  boton.disabled = true;
+  boton.textContent = "Guardando…";
+  try {
+    await cambiarRol(d.id, d.rol);
+    estado.dialogo = null;
+    dibujarDialogo();
+    return refrescar();
+  } catch (error) {
+    d.error = errorGestion(error, "cambiar el rol");
+    dibujarDialogo();
+  }
+}
+
+// El tilde "Avisarle cuando miro su recorrido": se guarda al tocarlo.
+async function cambiarAvisoHistorial() {
+  const d = estado.dialogo;
+  if (!d || d.paso !== "gestion") return;
+  const nuevo = !d.avisoHistorial;
+  d.avisoHistorial = nuevo;
+  d.error = "";
+  dibujarDialogo();
+  try {
+    await pedir("/api/remote/family/history-notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: d.id, notify: nuevo }) });
+    const persona = estado.equipos.find((e) => e.id === d.equipoId);
+    if (persona) persona.avisoHistorial = nuevo;
+  } catch (error) {
+    d.avisoHistorial = !nuevo;
+    d.error = errorGestion(error, "guardar este aviso");
+    dibujarDialogo();
+  }
+}
+
+async function quitarGestion(boton) {
+  const d = estado.dialogo;
+  if (!d) return;
+  boton.disabled = true;
+  boton.textContent = "Quitando…";
+  try {
+    if (estado.vivo?.id === d.equipoId) await detenerVivo();
+    await quitarDeFamilia(d.id);
+    estado.dialogo = null;
+    dibujarDialogo();
+    return refrescar();
+  } catch (error) {
+    d.error = errorGestion(error, "quitar a esta persona");
+    dibujarDialogo();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Avisos de ubicación por persona, como en Buscar: desde la tarjeta de alguien de tu familia armas
+// "avísame cuando llegue / salga de tal lugar". El aviso te llega a ti, y esa persona se entera
+// de que lo armaste (ver familyAlertsCheck y remoteFamilyAlerts en src/index.ts).
+// ---------------------------------------------------------------------------
+
+const AVISO_RADIOS = [100, 200, 300, 500];
+
+/** Tus lugares guardados: atajos para armar un aviso rápido (se pueden quitar). */
+function htmlLugares() {
+  if (!estado.lugares.length) return "";
+  return `<p class="ogm-grupo">LUGARES GUARDADOS</p>
+    <ul class="ogm-lugares">${estado.lugares.map((l) => `<li><button type="button" data-accion="ver-lugar" data-lugar="${esc(l.id)}">${ICONO_LUGAR}<span><strong>${esc(l.name)}</strong><small>${l.radius} m a la redonda</small></span></button></li>`).join("")}</ul>`;
+}
+
+const avisosDe = (equipo) => (equipo?.tipo === "persona" ? estado.alertas.filter((a) => a.personId === equipo.idFamilia) : []);
+
+/**
+ * En la tarjeta de una persona: como esta lo suyo de "Cuidado" (lo prende o apaga ella desde su app): SOS, bateria y senal, y el "Buen dia" de hoy.
+ * Rojo = hay que mirar; verde = bien; gris = apagado.
+ */
+function htmlCuidadoPersona(persona) {
+  const c = persona.cuidado;
+  if (!c) return "";
+  const filas = [];
+  filas.push(c.sosApagado ? ["off", "Apagó su SOS: si lo toca, no avisa a nadie."] : ["ok", "SOS prendido"]);
+  if (!c.bateria) filas.push(["suave", "Aviso de batería y señal: apagado"]);
+  else {
+    if (c.bateriaBaja) filas.push(["off", `Batería baja${persona.bateria === null ? "" : ` (${Math.round(persona.bateria)} %)`}`]);
+    if (c.sinSenal) filas.push(["off", persona.vistoEn ? `Sin señal desde ${haceCuanto(persona.vistoEn)}` : "Sin señal"]);
+    if (!c.bateriaBaja && !c.sinSenal) filas.push(["ok", "Batería y señal: bien"]);
+  }
+  const hora = c.buenDiaHora || "";
+  if (!c.buenDia) filas.push(["suave", "Buen día: apagado"]);
+  else if (c.buenDiaHoy === "contesto") filas.push(["ok", "Buen día: contestó hoy"]);
+  else if (c.buenDiaHoy === "sin_respuesta") filas.push(["off", `Buen día: no contestó el de las ${hora}`]);
+  else if (c.buenDiaHoy === "esperando") filas.push(["suave", `Buen día: esperando que conteste (saludo de las ${hora})`]);
+  else if (c.buenDiaHoy === "manana") filas.push(["suave", `Buen día: hoy no salió; mañana a las ${hora}`]);
+  else filas.push(["suave", `Buen día: hoy a las ${hora}`]);
+  // Remedios (solo si la persona los usa): cuantos tomo hoy, sin nombres (son datos de salud).
+  const rem = c.remedios;
+  if (rem && rem.total > 0) {
+    const texto = `Medicamentos: ${rem.tomadas} de ${rem.total} tomados hoy`;
+    if (rem.sinConfirmar > 0) filas.push(["off", `${texto} · ${rem.sinConfirmar} sin confirmar`]);
+    else filas.push([rem.tomadas === rem.total ? "ok" : "suave", rem.esperando > 0 ? `${texto} · ${rem.esperando} esperando` : texto]);
+  }
+  const color = { ok: "var(--ogm-vivo)", off: "var(--ogm-off)", suave: "var(--ogm-suave)" };
+  return `<div class="ogm-cuidado" style="margin:12px 0 0;padding:10px 12px;border:1px solid var(--ogm-linea);border-radius:12px;display:grid;gap:5px;font-size:0.8rem;line-height:1.35">
+    <strong style="font-size:0.68rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--ogm-suave)">Cuidado de ${esc(persona.nombre)}</strong>
+    ${filas.map(([clase, texto]) => `<span style="color:${color[clase]}"><b aria-hidden="true">\u25cf </b>${esc(texto)}</span>`).join("")}
+  </div>`;
+}
+
+/** En la tarjeta de una persona: el botón para avisarte y los avisos que ya armaste sobre ella. */
+function htmlAvisos(persona) {
+  const lista = avisosDe(persona);
+  return `<button type="button" class="ogm-administrar ogm-avisar" data-accion="avisar">${ICONO_LUGAR}Avisarme cuando ${esc(persona.nombre)} llegue o salga…</button>
+    ${lista.length ? `<ul class="ogm-avisos-persona">${lista.map((a) => `<li><span>${a.onArrive ? "Cuando llegue a" : "Cuando salga de"} <strong>${esc(a.name)}</strong> · ${a.frequency === "always" ? "cada vez" : "una vez"}</span><button type="button" data-accion="quitar-aviso" data-aviso="${esc(a.id)}" aria-label="Quitar el aviso de ${esc(a.name)}">✕</button></li>`).join("")}</ul>` : ""}`;
+}
+
+/** La etiqueta con el nombre del lugar, al centro del círculo (no se toca). */
+function elementoAviso(aviso) {
+  const el = document.createElement("span");
+  el.className = "ogm-lugar";
+  el.innerHTML = `${ICONO_LUGAR}<span>${esc(aviso.name)}</span>`;
+  return el;
+}
+
+function dibujarEleccion() {
+  const raiz = $("#og-mapa");
+  if (!raiz) return;
+  $('[data-ogm="mira"]', raiz).classList.toggle("hidden", !estado.eligiendoLugar);
+  $('[data-ogm="elegir"]', raiz).classList.toggle("hidden", !estado.eligiendoLugar);
+}
+
+function mostrarDireccionElegida(texto) {
+  const caja = $('#og-mapa [data-ogm="elegir-dir"]');
+  if (caja) caja.textContent = texto;
+}
+
+// Se pide solo cuando el mapa queda quieto, y si mientras tanto se movió de nuevo, la respuesta
+// vieja se descarta.
+async function actualizarDireccionElegida() {
+  if (!estado.eligiendoLugar) return;
+  const centro = estado.proveedor?.centroDelMapa();
+  if (!centro) return;
+  const numero = (estado.pedidoDireccion = (estado.pedidoDireccion || 0) + 1);
+  mostrarDireccionElegida("Buscando la dirección…");
+  const texto = await direccionDe(centro).catch(() => "");
+  if (numero !== estado.pedidoDireccion || !estado.eligiendoLugar) return;
+  estado.direccionElegida = texto;
+  mostrarDireccionElegida(texto || "No encontré una dirección para este punto.");
+}
+
+function abrirAviso(equipo) {
+  if (!equipo || equipo.tipo !== "persona") return;
+  estado.dialogo = {
+    paso: "aviso-nuevo", personaId: equipo.idFamilia, persona: equipo.nombre, equipoLat: equipo.lat, equipoLng: equipo.lng,
+    llegue: true, eleccion: "", punto: null, lugarId: "", nombre: "", radio: 200, frecuencia: "once", guardar: false, error: "",
+  };
+  dibujarDialogo();
+}
+
+// Lo escrito en el diálogo del aviso, antes de volver a dibujarlo (si no, se perdería).
+function leerCamposAviso() {
+  const d = estado.dialogo;
+  if (!d) return;
+  const nombre = $('#og-mapa [data-ogm="nombre-lugar"]');
+  if (nombre) d.nombre = nombre.value.trim();
+  const guardar = $('#og-mapa [data-ogm="guardar-lugar"]');
+  if (guardar) d.guardar = guardar.checked;
+}
+
+function elegirDondeAviso(clave) {
+  const d = estado.dialogo;
+  if (!d) return;
+  leerCamposAviso();
+  d.error = "";
+  if (clave === "otro") return iniciarPuntoAviso();
+  let punto = null;
+  d.lugarId = "";
+  if (clave.startsWith("lugar:")) {
+    const l = estado.lugares.find((x) => x.id === clave.slice(6));
+    if (!l) return;
+    punto = { lat: l.latitude, lng: l.longitude, direccion: "" };
+    d.lugarId = l.id;
+    d.nombre = l.name;
+    d.radio = l.radius;
+  } else if (clave === "persona") {
+    punto = { lat: d.equipoLat, lng: d.equipoLng, direccion: "" };
+    d.guardar = false;
+  } else if (clave === "yo" && estado.yo) {
+    punto = { lat: estado.yo.lat, lng: estado.yo.lng, direccion: "" };
+    d.guardar = false;
+  }
+  if (!punto) return;
+  d.eleccion = clave;
+  d.punto = punto;
+  dibujarDialogo();
+  // La calle y la altura de ese punto, para que se vea dónde queda.
+  direccionDe({ lat: punto.lat, lng: punto.lng }).then((texto) => {
+    if (estado.dialogo === d && d.punto === punto) { punto.direccion = texto; dibujarDialogo(); }
+  }).catch(() => undefined);
+}
+
+// "Otro lugar": se esconde el cuadro, se muestra la mira y la dirección del centro del mapa.
+function iniciarPuntoAviso() {
+  estado.borradorAviso = estado.dialogo;
+  estado.dialogo = null;
+  dibujarDialogo();
+  estado.eligiendoLugar = true;
+  estado.direccionElegida = "";
+  if (esCelular()) plegar(true);
+  dibujarEleccion();
+  actualizarDireccionElegida();
+}
+
+function cerrarEleccionDelPunto() {
+  estado.eligiendoLugar = false;
+  dibujarEleccion();
+  const d = estado.borradorAviso;
+  estado.borradorAviso = null;
+  return d;
+}
+
+function cancelarPuntoAviso() {
+  const d = cerrarEleccionDelPunto();
+  if (!d) return;
+  estado.dialogo = d;
+  dibujarDialogo();
+}
+
+function elegirPuntoAviso() {
+  const centro = estado.proveedor?.centroDelMapa();
+  const d = cerrarEleccionDelPunto();
+  if (!d) return;
+  if (centro) {
+    d.punto = { lat: centro.lat, lng: centro.lng, direccion: estado.direccionElegida || "" };
+    d.eleccion = "otro";
+    d.lugarId = "";
+    d.guardar = true;
+  }
+  estado.dialogo = d;
+  dibujarDialogo();
+  setTimeout(() => $('#og-mapa [data-ogm="nombre-lugar"]')?.focus(), 50);
+}
+
+async function guardarAvisoNuevo(boton) {
+  const d = estado.dialogo;
+  if (!d) return;
+  leerCamposAviso();
+  if (!d.punto) { d.error = "Elige el lugar: uno guardado, dónde está ahora o otro en el mapa."; return dibujarDialogo(); }
+  if (!d.nombre) { d.error = "Escribe cómo se llama el lugar."; return dibujarDialogo(); }
+  boton.disabled = true;
+  boton.textContent = "Guardando…";
+  try {
+    const r = await guardarAviso({ personId: d.personaId, name: d.nombre, latitude: d.punto.lat, longitude: d.punto.lng, radius: d.radio, onArrive: d.llegue, frequency: d.frecuencia });
+    if (DEMO && r.alert) estado.alertas = [...estado.alertas, { ...r.alert, targetName: d.persona, onArrive: d.llegue }];
+    // Si la persona pidió guardar el lugar, queda como atajo (si falla, el aviso ya está igual).
+    if (d.guardar && !d.lugarId) {
+      const g = await guardarLugar({ name: d.nombre, latitude: d.punto.lat, longitude: d.punto.lng, radius: d.radio }).catch(() => null);
+      if (DEMO && g?.place) estado.lugares = [...estado.lugares, g.place];
+    }
+    estado.dialogo = null;
+    dibujarDialogo();
+    return refrescar();
+  } catch (error) {
+    d.error = error.status === 409 ? "Ya tienes 30 avisos: quita alguno para armar otro." : error.status === 403 ? "No puedes armar este aviso: esa persona ya no está en tu familia, o entraste con el acceso de emergencia." : "No se pudo guardar el aviso. Prueba de nuevo.";
+    dibujarDialogo();
+  }
+}
+
+async function quitarAvisoDe(boton) {
+  boton.disabled = true;
+  try {
+    await quitarAviso(boton.dataset.aviso);
+    estado.alertas = estado.alertas.filter((a) => a.id !== boton.dataset.aviso);
+    dibujar();
+    return refrescar();
+  } catch {
+    boton.disabled = false;
+  }
+}
+
+function abrirLugar(id) {
+  const l = estado.lugares.find((x) => x.id === id);
+  if (!l) return;
+  estado.proveedor?.centrar({ lat: l.latitude, lng: l.longitude });
+  estado.dialogo = { paso: "lugar-ver", id, error: "" };
+  dibujarDialogo();
+}
+
+async function quitarLugarAbierto(boton) {
+  const d = estado.dialogo;
+  if (!d) return;
+  boton.disabled = true;
+  boton.textContent = "Quitando…";
+  try {
+    await quitarLugar(d.id);
+    estado.lugares = estado.lugares.filter((l) => l.id !== d.id);
+    estado.dialogo = null;
+    dibujarDialogo();
+    dibujar();
+    return refrescar();
+  } catch (error) {
+    d.error = errorGestion(error, "quitar el lugar");
+    dibujarDialogo();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SOS (Familia, etapa C): cuando alguien de tu familia pide ayuda desde su teléfono, arriba del mapa
+// aparece un cartel rojo hasta que alguien lo marca como atendido. Ver pedirSos en src/index.ts.
+// ---------------------------------------------------------------------------
+
+/** El SOS activo de esta persona del mapa (si lo hay). */
+const sosDe = (equipo) => (equipo?.tipo === "persona" ? estado.sos.find((s) => s.personId === equipo.idFamilia) : undefined);
+
+function dibujarSos() {
+  const caja = $('#og-mapa [data-ogm="sos"]');
+  if (!caja) return;
+  caja.classList.toggle("hidden", !estado.sos.length);
+  caja.innerHTML = estado.sos.map((s) => `<div class="ogm-sos-fila">
+      <div><strong>SOS · ${esc(s.personName || "Alguien")} pidió ayuda</strong><small>${esc(haceCuanto(s.createdAt))}${s.location?.address ? ` · ${esc(direccionCorta(s.location.address))}` : ""}</small></div>
+      <button type="button" class="oro" data-accion="sos-ver" data-sos="${esc(s.id)}">Ver en el mapa</button>
+      <button type="button" data-accion="sos-atendido" data-sos="${esc(s.id)}">Atendido</button>
+    </div>`).join("");
+}
+
+function verSos(id) {
+  const s = estado.sos.find((x) => x.id === id);
+  if (!s) return;
+  const persona = estado.equipos.find((e) => e.tipo === "persona" && e.idFamilia === s.personId);
+  if (persona) return elegir(persona.id, true);
+  if (s.location?.latitude !== undefined) estado.proveedor?.centrar({ lat: Number(s.location.latitude), lng: Number(s.location.longitude) }, CONFIG.zoomMaximo);
+}
+
+async function atenderSos(boton) {
+  boton.disabled = true;
+  boton.textContent = "Marcando…";
+  try {
+    await marcarSosAtendido(boton.dataset.sos);
+    estado.sos = estado.sos.filter((s) => s.id !== boton.dataset.sos);
+    dibujar();
+    return refrescar();
+  } catch {
+    boton.disabled = false;
+    boton.textContent = "Atendido";
+    aviso("No se pudo marcar el SOS como atendido. Prueba de nuevo.");
+  }
+}
+
+// Salir de la familia de otro titular (cualquiera puede; al titular le llega un correo).
+function abrirSalida(equipo) {
+  if (!equipo || equipo.rol !== "titular") return;
+  estado.dialogo = { paso: "salir", id: equipo.idFamilia, equipoId: equipo.id, nombre: equipo.nombre, error: "" };
+  dibujarDialogo();
+}
+
+async function confirmarSalida(boton) {
+  const d = estado.dialogo;
+  if (!d) return;
+  boton.disabled = true;
+  boton.textContent = "Saliendo…";
+  try {
+    await salirDeFamilia(d.id);
+    estado.dialogo = null;
+    dibujarDialogo();
+    return refrescar();
+  } catch (error) {
+    d.error = errorGestion(error, "salir de la familia");
+    dibujarDialogo();
+  }
+}
+
+// Foto y audio que pediste a un menor de tu familia: miniatura y link al audio. Son links (no un
+// reproductor) porque la tarjeta se vuelve a dibujar cada pocos segundos y cortaría el audio.
+/** Dentro de la app: la evidencia de ese equipo (la que acaba de llegar o la ultima guardada), con la foto que se agranda ahi mismo y el audio. */
+function htmlEvidenciaApp(e) {
+  const nueva = estado.fotosPedidas?.[e.id] || (estado.evidencia?.id === e.id ? estado.evidencia : null);
+  const guardada = (estado.evidencias || [])
+    .filter((x) => x.frontUrl && (x.deviceId === e.id || (!x.deviceId && x.device === e.nombre)))
+    .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt))[0];
+  const ev = nueva ? { front: nueva.front, rear: nueva.rear, audio: nueva.audio, en: nueva.en } : guardada ? { front: guardada.frontUrl, rear: guardada.rearUrl, audio: guardada.audioUrl, en: guardada.occurredAt } : null;
+  if (!ev || !ev.front) return "";
+  const foto = (url, nombre) => `<button type="button" class="ogm-ev-foto" data-accion="ampliar" data-url="${esc(url)}" aria-label="Ver la foto ${nombre} en grande"><img src="${esc(url)}" alt="Foto ${nombre} de ${esc(e.nombre)}"><small>${nombre}</small></button>`;
+  return `<div class="ogm-evidencia ogm-ultima">
+    <div class="ogm-fotos">${foto(ev.front, "Delantera")}${ev.rear ? foto(ev.rear, "Trasera") : ""}</div>
+    <div><strong>${e.tipo === "persona" ? "Foto y audio que pediste" : "Última evidencia"}</strong><small>${esc(haceCuanto(ev.en))} · ${e.tipo === "persona" ? "también te llegó por mail" : "también en Evidencias del panel"}</small>${ev.audio ? `<button type="button" class="ogm-escuchar" data-accion="escuchar" data-url="${esc(ev.audio)}">▶ Escuchar el audio</button>` : ""}</div>
+  </div>`;
+}
+
+/**
+ * El audio de la evidencia suena en un reproductor propio, FUERA de la tarjeta: la tarjeta se redibuja cada pocos segundos y, si el
+ * reproductor estaba adentro, se borraba y el audio se cortaba (en el Android no se escuchaba). Ademas el visor del telefono solo deja
+ * arrancar un audio dentro del toque y bajar el archivo tarda: en el toque se arranca un silencio y despues se cambia por el audio de verdad.
+ * Si algo falla, lo dice, y el audio sigue en Evidencias del panel.
+ */
+let cargandoAudio = false;
+
+/** Un silencio de una decima de segundo, para "destrabar" el reproductor dentro del toque. */
+function silencioWav() {
+  const datos = new DataView(new ArrayBuffer(44 + 800));
+  const poner = (desde, texto) => { for (let i = 0; i < texto.length; i += 1) datos.setUint8(desde + i, texto.charCodeAt(i)); };
+  poner(0, "RIFF"); datos.setUint32(4, 36 + 800, true); poner(8, "WAVEfmt "); datos.setUint32(16, 16, true);
+  datos.setUint16(20, 1, true); datos.setUint16(22, 1, true); datos.setUint32(24, 8000, true); datos.setUint32(28, 8000, true);
+  datos.setUint16(32, 1, true); datos.setUint16(34, 8, true); poner(36, "data"); datos.setUint32(40, 800, true);
+  for (let i = 0; i < 800; i += 1) datos.setUint8(44 + i, 128);
+  return new Blob([datos.buffer], { type: "audio/wav" });
+}
+
+function reproductorAudio() {
+  let caja = $("#ogm-reproductor");
+  if (caja) return caja;
+  caja = document.createElement("div");
+  caja.id = "ogm-reproductor";
+  caja.className = "ogm-reproductor hidden";
+  caja.innerHTML = `<span class="ogm-repro-texto"></span><button type="button" class="ogm-repro-cerrar" aria-label="Cerrar">&times;</button><audio controls preload="auto" playsinline></audio>`;
+  caja.querySelector(".ogm-repro-cerrar").addEventListener("click", () => {
+    const sonido = caja.querySelector("audio");
+    sonido.onerror = null;
+    sonido.pause();
+    sonido.removeAttribute("src");
+    sonido.load();
+    caja.classList.add("hidden");
+  });
+  ($("#og-mapa") || document.body).appendChild(caja);
+  return caja;
+}
+
+async function escucharAudio(boton) {
+  const url = boton.dataset.url;
+  if (!url || cargandoAudio) return;
+  cargandoAudio = true;
+  const caja = reproductorAudio();
+  const audio = caja.querySelector("audio");
+  const decir = (mensaje) => { caja.querySelector(".ogm-repro-texto").textContent = mensaje; };
+  caja.classList.remove("hidden");
+  decir("Cargando el audio…");
+  let real = false;
+  let detalle = "";
+  audio.onerror = () => { if (real) decir(`No se pudo reproducir aquí${detalle} · cierra y prueba de nuevo`); };
+  // Dentro del toque: se arranca el silencio, que deja el reproductor listo para sonar cuando llegue el audio.
+  try {
+    audio.pause();
+    audio.src = URL.createObjectURL(silencioWav());
+    void audio.play().catch(() => undefined);
+  } catch (falla) {
+    // Si no se puede, igual se intenta con el audio de verdad.
+  }
+  try {
+    const respuesta = await fetch(url, { credentials: "same-origin" });
+    if (!respuesta.ok) throw new Error(`audio_${respuesta.status}`);
+    const datos = await respuesta.blob();
+    if (!datos.size) throw new Error("audio_vacio");
+    // Si el servidor no dice que clase de audio es, se mira como empieza el archivo.
+    const cabeza = new Uint8Array(await datos.slice(0, 12).arrayBuffer());
+    const texto = (desde, hasta) => String.fromCharCode(...cabeza.slice(desde, hasta));
+    let tipo = datos.type && datos.type !== "application/octet-stream" ? datos.type : "";
+    if (!tipo) {
+      if (texto(0, 4) === "RIFF") tipo = "audio/wav";
+      else if (texto(0, 4) === "OggS") tipo = "audio/ogg";
+      else if (texto(0, 3) === "ID3" || (cabeza[0] === 0xff && (cabeza[1] & 0xe0) === 0xe0)) tipo = "audio/mpeg";
+      else if (texto(4, 8) === "ftyp") tipo = "audio/mp4";
+      else if (cabeza[0] === 0x1a && cabeza[1] === 0x45) tipo = "audio/webm";
+      else if (texto(0, 5) === "#!AMR") tipo = "audio/amr";
+    }
+    detalle = ` (${tipo || "sin tipo"}, ${Math.max(1, Math.round(datos.size / 1024))} KB)`;
+    real = true;
+    audio.src = URL.createObjectURL(tipo ? new Blob([datos], { type: tipo }) : datos);
+    audio.load();
+    decir("Audio de la evidencia");
+    try {
+      await audio.play();
+    } catch (falla) {
+      // El visor no lo dejo arrancar solo: queda el reproductor para tocar el play (si el audio no se puede reproducir, lo avisa el error de arriba).
+      if (!audio.error) decir("Toca el play para escuchar");
+    }
+  } catch (error) {
+    decir(error.message === "audio_vacio" ? "El audio llegó vacío" : "No se pudo cargar el audio · toca Escuchar para reintentar");
+  } finally {
+    cargandoAudio = false;
+  }
+}
+
+/** La foto se agranda sobre el mapa (un enlace la abriria en la misma pantalla y se perderia el mapa). Un toque la cierra. */
+function ampliarFoto(url) {
+  const raiz = $("#og-mapa");
+  if (!raiz || !url) return;
+  const visor = document.createElement("button");
+  visor.type = "button";
+  visor.className = "ogm-visor";
+  visor.dataset.accion = "cerrar-visor";
+  visor.setAttribute("aria-label", "Cerrar la foto");
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = "Foto de la evidencia";
+  visor.append(img);
+  raiz.append(visor);
+}
+
+function htmlEvidencia(ev, equipo) {
+  return `<div class="ogm-evidencia">
+    ${ev.front ? `<a href="${esc(ev.front)}" target="_blank" rel="noopener"><img src="${esc(ev.front)}" alt="Foto del teléfono de ${esc(equipo.nombre)}"></a>` : ""}
+    <div><strong>Foto y audio recibidos</strong><small>${esc(haceCuanto(ev.en))} · también te llegaron por mail</small>${ev.audio ? `<a href="${esc(ev.audio)}" target="_blank" rel="noopener">Escuchar el audio ›</a>` : ""}</div>
+  </div>`;
+}
+
+const MOTIVOS_CAPTURA = {
+  camera_not_granted: "Ojo Guard no tiene permiso de cámara en ese teléfono.",
+  remote_capture_timeout: "el teléfono no llegó a sacar la foto a tiempo.",
+  capture_already_running: "el teléfono ya estaba sacando otra foto.",
+};
+
+// Errores de una orden (ubicar, hacer sonar) dichos en palabras: antes se mostraba el codigo tal cual.
+const MOTIVOS_ORDEN = {
+  location_timeout: "el teléfono no respondió. Puede estar apagado o sin internet.",
+};
+
+async function copiarLink(boton) {
+  try {
+    await navigator.clipboard.writeText(boton.dataset.link);
+    boton.textContent = "Copiado ✓";
+  } catch {
+    boton.textContent = boton.dataset.link;
+  }
+}
+
+function mensajeTarjeta(texto, id = estado.elegido) {
+  // Se guarda para que no se borre cuando la tarjeta se vuelve a dibujar (cada pocos segundos).
+  estado.mensajeOrden = id ? { id, texto } : null;
+  const caja = $('#og-mapa [data-ogm="msj"]');
+  if (caja && id === estado.elegido) caja.textContent = texto;
+  if (!EN_APP) avisoFlotante(texto);
+}
+
+/** Cartel azul arriba del mapa (solo en el navegador): el aviso del pedido no se pierde aunque la tarjeta este cortada o desplazada. Dura 9 segundos. */
+function avisoFlotante(texto) {
+  const raiz = $("#og-mapa");
+  if (!raiz || !texto) return;
+  let aviso = raiz.querySelector(".ogm-aviso-flotante");
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.className = "ogm-aviso-flotante";
+    aviso.setAttribute("role", "status");
+    aviso.style.cssText = "position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:30;max-width:92%;padding:10px 16px;border-radius:14px;background:#1d4ed8;color:#fff;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-align:center;pointer-events:none";
+    raiz.append(aviso);
+  }
+  aviso.textContent = texto;
+  clearTimeout(aviso._cierre);
+  aviso._cierre = setTimeout(() => aviso.remove(), 9000);
+}
+
+function irConGoogle() {
+  const e = equipoElegido();
+  if (!e || e.lat === null) return;
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lng}`, "_blank", "noopener");
+}
+
+/** Computadora (Windows o Mac): los avisos dicen "la computadora" y no "el telefono". */
+function esCompu(equipo) {
+  return /windows|mac ?os|\bmac\b|linux|computadora|notebook|\bpc\b/i.test(`${equipo.plataforma} ${equipo.nombre}`);
+}
+
+async function ordenar(tipo, boton, equipo = equipoElegido()) {
+  if (!equipo) return;
+  const avisar = (texto) => mensajeTarjeta(texto, equipo.id);
+  const compu = esCompu(equipo);
+  const aparato = compu ? "la computadora" : "el teléfono";
+  const Aparato = compu ? "La computadora" : "El teléfono";
+  const conTexto = !boton.classList.contains("ogm-sonar") && !boton.classList.contains("ogm-tile");
+  const etiqueta = boton.textContent;
+  boton.disabled = true;
+  if (conTexto) boton.textContent = tipo === "locate" ? "Ubicando…" : tipo === "alarm" ? "Haciendo sonar…" : tipo === "capture-evidence" ? "Pidiendo…" : "Deteniendo…";
+  avisar("Enviando orden…");
+  try {
+    const r = await enviarOrden(equipo, tipo);
+    if (!r.demo && (!r.queued || !r.commandId)) throw new Error("no_encolada");
+    // Ni bien sale la orden de sonar ya se puede detener (no hace falta esperar a que el teléfono confirme).
+    if (tipo === "alarm") estado.sonando = { id: equipo.id, hasta: Date.now() + 70_000 };
+    if (tipo === "stop-ring") estado.sonando = null;
+    if (r.demo) { avisar("Demostración: no se envía ninguna orden a un teléfono real."); dibujar(); return; }
+    if (tipo !== "locate") dibujar();
+    avisar(r.pushSent ? `Orden enviada · esperando ${compu ? "a la computadora" : "al teléfono"}.` : `Orden guardada · ${aparato} la toma al conectarse. Si tarda, que alguien desbloquee la pantalla.`);
+    // Foto y audio de otra persona de la familia: se espera aparte, hasta una hora, aunque se cierre el mapa o la tarjeta (ver vigilarFoto).
+    if (tipo === "capture-evidence" && esPersona(equipo.id)) {
+      avisar(`${r.pushSent ? "Pedido enviado." : "Pedido guardado."} En iPhone, la foto se saca cuando la persona abre Ojo Guard. La vas a ver acá cuando llegue (hasta 1 hora) y también te llega por mail.`);
+      const pedidoEn = Date.now();
+      guardarPedidoDeFoto(equipo.id, { id: r.commandId, en: pedidoEn, listo: false });
+      vigilarFoto(equipo.id, r.commandId, pedidoEn, false).catch(() => undefined);
+      return;
+    }
+    // La foto y el audio pueden tardar: en iPhone se sacan recién cuando el menor abre Ojo Guard.
+    const vueltas = tipo === "capture-evidence" ? 60 : 20;
+    let termino = false;
+    for (let intento = 0; intento < vueltas && estado.abierto; intento += 1) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      const c = (await estadoOrden(r.commandId, equipo.id).catch(() => null))?.command;
+      if (!c) continue;
+      if (c.status === "executed" || c.status === "failed") termino = true;
+      if (c.status === "executed" && tipo === "capture-evidence") {
+        if (c.evidence?.front) estado.evidencia = { id: equipo.id, front: c.evidence.front, rear: c.evidence.rear, audio: c.evidence.audio, en: c.executedAt || new Date().toISOString() };
+        if (!esPersona(equipo.id)) { await refrescar(true); estado.verEvidencia = true; }
+        avisar(c.evidence ? "Llegaron la foto y el audio. También te los mandamos por mail." : esPersona(equipo.id) ? `${Aparato} sacó la foto y el audio. Te llegan por mail.` : "Llegó la evidencia: abajo, en «Última evidencia» (si todavía no aparece, está en Evidencias del panel). También te llega por mail.");
+        dibujar();
+        break;
+      }
+      if (c.status === "failed" && tipo === "capture-evidence") { avisar(`No se pudo: ${MOTIVOS_CAPTURA[String(c.error || "").split(":")[0]] || `${aparato} no pudo sacar la foto.`}`); break; }
+      if (c.status === "executed") {
+        avisar(tipo === "locate" ? "Ubicación recibida." : tipo === "alarm" ? `${Aparato} está sonando. Se corta solo al minuto.` : "Sonido detenido.");
+        // "Ubicacion recibida." y "Sonido detenido." se borran solos a los 6 segundos (antes quedaban en la tarjeta hasta cerrarla).
+        if (tipo !== "alarm") {
+          const idAviso = equipo.id, textoAviso = estado.mensajeOrden?.texto;
+          setTimeout(() => { if (estado.mensajeOrden?.id === idAviso && estado.mensajeOrden?.texto === textoAviso) mensajeTarjeta("", idAviso); }, 6000);
+        }
+        estado.ultimoRecorrido = 0;
+        await refrescar(true);
+        break;
+      }
+      if (c.status === "failed") { avisar(c.error ? `No se pudo: ${MOTIVOS_ORDEN[String(c.error).split(":")[0]] || c.error}` : `${Aparato} no pudo completar la orden.`); break; }
+    }
+    if (!termino && tipo === "capture-evidence" && estado.abierto) avisar(compu ? "Pedido enviado. La foto y el audio se sacan cuando la computadora puede y te llegan por mail." : "Pedido enviado. La foto y el audio se sacan cuando el teléfono puede (en iPhone, al abrir Ojo Guard) y te llegan por mail.");
+  } catch (error) {
+    if (error.message === "identity_required" && EN_APP && window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+      // Dentro de la app: se le avisa a la app para que ofrezca verificar ahora (la app anterior no entiende este aviso y lo ignora).
+      try { window.ReactNativeWebView.postMessage(JSON.stringify({ tipo: "verificar_identidad" })); } catch { /* sigue */ }
+    }
+    avisar(error.message === "identity_required" ? "Para pedirle foto y audio a otra persona, primero confirmamos tu identidad (una sola vez): en la app, Perfil, Verificar identidad." : error.status === 409 ? "Pausó su ubicación: por ahora solo puedes hacer sonar su teléfono." : error.status === 403
+      ? (esPersona(equipo.id) ? "Solo el titular y los adultos de la familia pueden hacer esto." : "Esta acción pide confirmar tu identidad: hazla desde la pestaña Dispositivos.")
+      : "No se pudo enviar la orden. Prueba de nuevo.");
+  } finally {
+    boton.disabled = false;
+    if (conTexto) boton.textContent = etiqueta;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Demostración (?demo=1): datos de ejemplo, no toca el servidor
+// ---------------------------------------------------------------------------
+
+function demoEquipos() {
+  const ahora = Date.now();
+  return [
+    { id: "persona:demo-sofi", tipo: "persona", rol: "menor", nombre: "Sofía", idFamilia: "demo-sofi", plataforma: "iOS", ordenable: true, lat: -34.5871, lng: -58.4302, precision: 15, direccion: "Guatemala 4600, Palermo", bateria: 70, enLinea: true, ubicadoEn: new Date(ahora - 4 * 60_000).toISOString(), conRecorrido: false, pausado: false },
+    { id: "demo-1", tipo: "telefono", nombre: "Mi teléfono", plataforma: "Android", lat: -34.5800, lng: -58.4245, precision: 12, direccion: "Ugarteche 3178, Palermo", bateria: 64, enLinea: true, ubicadoEn: new Date(ahora - 5000).toISOString(), conRecorrido: true },
+    { id: "demo-2", tipo: "telefono", nombre: "Teléfono de trabajo", plataforma: "iPhone", lat: -34.5871, lng: -58.4302, precision: 20, direccion: "Guatemala 4600, Palermo", bateria: 81, enLinea: true, ubicadoEn: new Date(ahora - 120000).toISOString(), conRecorrido: true },
+    { id: "pulsera:demo", tipo: "pulsera", nombre: "Pulsera de Elsa", plataforma: "Pulsera SOS", lat: -34.5810, lng: -58.4210, precision: 30, direccion: "Plaza Italia", bateria: 47, enLinea: true, ubicadoEn: new Date(ahora - 360000).toISOString(), conRecorrido: false },
+  ];
+}
+
+function demoLugares() {
+  return [{ id: "demo-colegio", name: "Colegio", latitude: -34.5871, longitude: -58.4302, radius: 200, canEdit: true }];
+}
+
+function demoSos() {
+  return [{ id: "demo-sos", personId: "demo-sofi", personName: "Sofía", createdAt: new Date(Date.now() - 2 * 60_000).toISOString(), location: { latitude: -34.5871, longitude: -58.4302, address: "Guatemala 4600, Palermo" } }];
+}
+
+function demoRecorrido(equipo) {
+  const base = Date.now() - 3 * 3600_000;
+  const camino = [[-34.5925, -58.4105], [-34.5921, -58.4110], [-34.5918, -58.4113], [-34.5905, -58.4140], [-34.5880, -58.4170], [-34.5862, -58.4195], [-34.5860, -58.4197], [-34.5858, -58.4199], [-34.5830, -58.4225], [-34.5800, -58.4245]];
+  const minutos = [0, 6, 14, 30, 40, 52, 62, 75, 120, 178];
+  return camino.map(([lat, lng], i) => ({ lat: lat + (equipo.id === "demo-2" ? -0.006 : 0), lng, precision: 15, direccion: i === 6 ? "Plaza Güemes" : "", en: new Date(base + minutos[i] * 60_000).toISOString() }));
+}
+
+// ---------------------------------------------------------------------------
+// Arranque
+// ---------------------------------------------------------------------------
+
+function iniciar() {
+  agregarPestana();
+  // Al entrar al panel, lo primero que se ve es el mapa con la familia.
+  const tablero = $("#dashboard");
+  const abrirAlEntrar = () => {
+    if (estado.abrioAlEntrar || estado.abierto || !tablero || tablero.classList.contains("hidden")) return;
+    estado.abrioAlEntrar = true;
+    abrir();
+  };
+  if (tablero) {
+    new MutationObserver(abrirAlEntrar).observe(tablero, { attributes: true, attributeFilter: ["class"] });
+    abrirAlEntrar();
+  }
+  // Si se cierra la pestaña con el seguimiento prendido, se avisa igual al servidor.
+  window.addEventListener("pagehide", () => {
+    if (!estado.vivo || DEMO) return;
+    const [ruta, opciones] = rutaVivo("stop", estado.vivo.id);
+    navigator.sendBeacon?.(ruta, new Blob([opciones.body], { type: "application/json" }));
+  });
+  new MutationObserver(() => estado.proveedor?.tema(temaActual())).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Escape" && estado.dialogo) { estado.dialogo = null; dibujarDialogo(); return; }
+    if (evento.key === "Enter" && evento.target.matches?.("#og-mapa li[data-id]")) elegir(evento.target.dataset.id, true);
+  });
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
+else iniciar();
+
+export { paradas, kilometros, filtrarPorRango, normalizarEquipos, direccionCorta, desplazamientos };
