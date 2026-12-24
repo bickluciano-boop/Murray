@@ -3289,3 +3289,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
   - Caso borde aceptado: si al editar una sección queda vacía, se muestra la principal y hace falta un atrás extra de Android.
 - Pendiente: ofrecerle el instalador ("si") y que pegue la salida limpia. Después: parte B. Sale en la PROXIMA build; ninguna build sin su OK.
 - Prueba del iPhone de prueba (Ubicar ahora, 17:30 BA o más tarde): aún no escribió el % de batería; no se instala nada en los iPhones antes.
+
+### 24/12/2026 17:38 (BA) - Cambio 5 (aspecto de la tarjeta de salud) APLICADO en la PC de Luciano
+- Corrió `aplicar-aspecto-tarjeta-app.ps1` (commit bb814365, SHA 7e005c4c...d030) en la carpeta de la APP con salida limpia: 6 anclas OK, 6 íconos bajados y verificados (assets\salud-*.png), respaldo `.bak-24dic2026-aspecto`, largo 46996 (esperado 46996 = base real con voseo + cambio 5), tsc OK, "LISTO".
+- Queda SOLO en su PC: sale en la PROXIMA build (Android e iPhone). Todavía no se vio en un teléfono ni hay build. Ninguna build sin su OK.
+- Siguen pendientes: (1) prueba del iPhone de prueba con "Ubicar ahora" (él escribe el % de batería primero; no instalar nada en los iPhones antes); (2) parte B (forma y color de pastilla, necesita extracción de solo lectura de su FamiliaPantalla.tsx); (3) verificar en el Xiaomi lo de la build 227 (8 pasos, editar una sección, sangre, Cancelar, atrás, llavero).
