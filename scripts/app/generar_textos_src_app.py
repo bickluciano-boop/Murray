@@ -295,7 +295,7 @@ def generar(nombre_ps1, filas, suf, centinela_archivo, guarda_nueva, mensaje, de
                'if (-not (Test-Path (Join-Path $raiz "' + centinela_archivo + '"))) { Mal "No encuentro ' + centinela_archivo + ' en esta carpeta."; return }\n'
                'if ((Contar (Leer (Join-Path $raiz "' + centinela_archivo + '")).texto \'' + guarda_nueva + '\') -ne 0) { Avi "Esto ya estaba aplicado en la app. No toco nada."; return }\n')
     total = cabeza + base[i0:j0] + guardas + cambios + cola
-    bad = [c for c in total if ord(c) > 127 and c not in 'áéíóúñÁÉÍÓÚÑ¿¡…·—«»−✓✕‹›•®→›']
+    bad = [c for c in total if ord(c) > 127 and c not in 'áéíóúñÁÉÍÓÚÑ¿¡…·—«»−✓✕‹›•®→›º']
     assert not bad, set(bad)
     open(R + nombre_ps1, 'w', encoding='utf-8-sig', newline='').write(total.replace('\n', '\r\n'))
     print(nombre_ps1, len(total), len(filas))
