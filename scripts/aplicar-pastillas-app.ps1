@@ -34,11 +34,11 @@ const DIAS_REMEDIO = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
     @('src\FamiliaPantalla.tsx', 'pastillas: el borrador lleva forma, color y dosis', 'type BorradorRemedio = { id: string | null; nombre: string; horas: string[]; frecuencia: FrecuenciaRemedio; dias: number[]; diaMes: number; hora: string };
 ', 'type BorradorRemedio = { id: string | null; nombre: string; horas: string[]; frecuencia: FrecuenciaRemedio; dias: number[]; diaMes: number; hora: string; forma: FormaPastilla | null; color: ColorPastilla | null; dosis: string };
 '),
-    @('src\FamiliaPantalla.tsx', 'pastillas: lo guardado en el telefono', '  const [aviso, setAviso] = useState("");
-  const cargar = useCallback(async () => {
-', '  const [aviso, setAviso] = useState("");
+    @('src\FamiliaPantalla.tsx', 'pastillas: lo guardado en el telefono', 'function TarjetaRemedios({ P, enrollment, botones }: { P: Paleta; enrollment: NativeEnrollment; botones: { primario: StyleProp<ViewStyle>; primarioTexto: StyleProp<TextStyle>; ayuda: StyleProp<TextStyle> } }) {
+  const sp = estilosPermisos(P);
+', 'function TarjetaRemedios({ P, enrollment, botones }: { P: Paleta; enrollment: NativeEnrollment; botones: { primario: StyleProp<ViewStyle>; primarioTexto: StyleProp<TextStyle>; ayuda: StyleProp<TextStyle> } }) {
+  const sp = estilosPermisos(P);
   const { mapa: pastillas, recargar: recargarPastillas } = usePastillas();
-  const cargar = useCallback(async () => {
 '),
     @('src\FamiliaPantalla.tsx', 'pastillas: nuevo medicamento', 'setBorrador({ id: null, nombre: "", horas: [], frecuencia: "diaria", dias: TODOS_LOS_DIAS, diaMes: 1, hora: "08:00" });', 'setBorrador({ id: null, nombre: "", horas: [], frecuencia: "diaria", dias: TODOS_LOS_DIAS, diaMes: 1, hora: "08:00", forma: null, color: null, dosis: "" });'),
     @('src\FamiliaPantalla.tsx', 'pastillas: editar', 'setBorrador({ id: it.id, nombre: it.nombre, horas: it.horas, frecuencia: frecuenciaDe(it), dias: it.dias.length ? it.dias : TODOS_LOS_DIAS, diaMes: it.diaMes ?? 1, hora: it.horas[0] ?? "08:00" });', 'setBorrador({ id: it.id, nombre: it.nombre, horas: it.horas, frecuencia: frecuenciaDe(it), dias: it.dias.length ? it.dias : TODOS_LOS_DIAS, diaMes: it.diaMes ?? 1, hora: it.horas[0] ?? "08:00", forma: pastillas[it.id]?.forma ?? null, color: pastillas[it.id]?.color ?? null, dosis: pastillas[it.id]?.dosis ?? "" });'),

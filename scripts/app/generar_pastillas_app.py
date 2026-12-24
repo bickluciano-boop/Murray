@@ -23,10 +23,14 @@ TIPO_A = 'type BorradorRemedio = { id: string | null; nombre: string; horas: str
 TIPO_B = 'type BorradorRemedio = { id: string | null; nombre: string; horas: string[]; frecuencia: FrecuenciaRemedio; dias: number[]; diaMes: number; hora: string; forma: FormaPastilla | null; color: ColorPastilla | null; dosis: string };\n'
 
 # ---- 3) lo guardado en el telefono (antes del primer return condicional, para no romper el orden de los hooks) ----
-HOOK_A = '  const [aviso, setAviso] = useState("");\n  const cargar = useCallback(async () => {\n'
-HOOK_B = ('  const [aviso, setAviso] = useState("");\n'
-          '  const { mapa: pastillas, recargar: recargarPastillas } = usePastillas();\n'
-          '  const cargar = useCallback(async () => {\n')
+# El ancla arranca en la firma de TarjetaRemedios: es la unica manera de que sea unica en TODO el archivo real
+# (la linea de "aviso" + "cargar" se repite en otros componentes de FamiliaPantalla.tsx; lo mostro su corrida real).
+_BASE = open(BASE, encoding="utf-8").read()
+_FIRMA = [l for l in _BASE.split("\n") if l.startswith("function TarjetaRemedios(")]
+assert len(_FIRMA) == 1
+HOOK_A = _FIRMA[0] + '\n  const sp = estilosPermisos(P);\n'
+HOOK_B = (_FIRMA[0] + '\n  const sp = estilosPermisos(P);\n'
+          '  const { mapa: pastillas, recargar: recargarPastillas } = usePastillas();\n')
 
 # ---- 4) nuevo / editar / agregar otro con este horario ----
 NUEVO_A = 'setBorrador({ id: null, nombre: "", horas: [], frecuencia: "diaria", dias: TODOS_LOS_DIAS, diaMes: 1, hora: "08:00" });'
