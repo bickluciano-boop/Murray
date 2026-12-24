@@ -3204,3 +3204,5 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - Riesgo que sigue igual (ya existía, no lo toco): el botón "atrás" de Android (`onRequestClose`) también llama a `cancelarEdicion` sin comprobar `ocupado`.
 - Pruebas aquí: diff entre bases = exactamente 2 líneas; resultado idéntico al esperado en LF (fase 1) y en CRLF (sobre el cambio 1); "ya aplicado" avisa; ancla distinta no toca nada; tipos que fallan restauran el original; archivo faltante avisa. `tsc` de la app entera lo corre el instalador en su PC.
 - Pendiente: verificar el SHA crudo de GitHub con el commit propio, ofrecerlo y esperar su "sí"; después, una sola build con 1 y 2 (solo con su OK).
+
+### 24/12/2026 15:47 (BA) - Cambio 2 verificado en GitHub: **commit propio 84625d94330177455593ee4cc3adfe697abb9b85**, SHA-256 **96cef3756fbe9552c17d8fb04f355abc269b10aca98500358dcb85d7b6fe0fa1** (el SHA crudo coincide con el local). Sigue SIN APLICAR: falta ofrecerlo y su "sí".
