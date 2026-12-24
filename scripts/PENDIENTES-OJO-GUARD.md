@@ -3099,3 +3099,7 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 - **Pendiente de él:** contar qué vio en la pantalla del Xiaomi (¿estaba bloqueado al tocar "Pedir foto y audio"?, ¿apareció el aviso "Ojo Guard / Actualizando app"?, ¿sonó o vibró?). Sin eso, el arreglo del aviso sigue sin verificarse.
 - **Hallazgo nuevo:** el mapa dentro de la app del Xiaomi dijo "La sesión venció. Vuelve a entrar al panel." Posible relación con el inicio de sesión en la compu (no confirmado). Pedirle que mire si el mapa de la app funciona de nuevo o hay que volver a entrar (sin pasarme códigos).
 - Entrada al panel: el bloqueo de 02:19 se cumplió y él pudo entrar (el motivo de los 8 intentos fallidos sigue sin saberse).
+
+### 24/12/2026 02:32 (BA) - La evidencia de la foto al Xiaomi LLEGÓ al panel
+- Foto de Luciano (05:30:40 UTC = 02:30 BA): en el panel, tarjeta del Xiaomi, "Llegó la evidencia… Última evidencia hace 30 s · también en Evidencias del panel", con las dos miniaturas (Delantera y Trasera) y el botón "Escuchar el audio"; el panel dice que también llega por mail. Coincide con la orden `capture-evidence` cumplida a las 02:30:08. No se miró ni se describe el contenido de la foto ni del audio (evidencia privada).
+- Sigue SIN responder si el Xiaomi estaba bloqueado al tocar el botón ni qué aviso vio. Se le vuelve a preguntar una sola cosa. Si estaba encendido: repetir la prueba con el Xiaomi bloqueado ≥2 min y mirar la pantalla de bloqueo.
