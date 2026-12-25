@@ -3374,3 +3374,8 @@ Solo busqueda web. Se agrego `data.buenosaires.gob.ar` al entorno "Predeterminad
 
 ### 24/12/2026 20:45 (BA) - Luciano dice "si" a aplicar el cambio 8 (botón de medicamentos); comando dado
 - Se ofreció aplicar `aplicar-boton-medicamentos-app.ps1` (commit c55ab94a, SHA-256 ea089b06…2ee9) y Luciano contestó "si". Comando dado (carpeta de la app, ventana nueva de PowerShell, con la verificación de SHA). Pendiente: que pegue la salida; recién ahí se registra como aplicado (debe terminar en "LISTO" con 9 anclas en 1 y largos 1584, 47854, 9665, 42457). Después: build nueva (OK aparte).
+
+### 24/12/2026 21:24 (BA) - CAMBIO 8 APLICADO en la PC de Luciano (botón "Cargar o cambiar mis medicamentos")
+- Salida pegada por Luciano, LIMPIA y con las líneas propias del instalador: "Carpeta correcta", las 9 anclas con 1, respaldos `.bak-24dic2026-boton-medicamentos` de los 4 archivos, los 9 "aplicado", largos **47854** (tarjeta), **1584** (aperturasAjustes.ts), **9665** (GrillaAjustes.tsx) y **86935** (FamiliaPantalla.tsx = 86618 + 317, como correspondía), revisión de tipos OK y "LISTO: la app compila bien…". El archivo real de Familia tenía las dos anclas una sola vez (la duda de que `const alternar` repitiera quedó descartada).
+- Su carpeta de la app ahora tiene los cambios 1 a 8 (respaldos `.bak-24dic2026-…` de cada uno). Los cambios 5, 6, 7 ya van en la build 228 (en el teléfono, vistos por Luciano: "esta muy lindo"); el 8 NO está en ninguna build.
+- Pendiente: pedir a Luciano el OK explícito para una build de Android nueva (será la 229, EAS ~US$1-2) para ver el botón en el teléfono; luego la rutina (subida al panel, actualizar). La subida de la 228 al panel quedó sin confirmar (no pegó la salida).
